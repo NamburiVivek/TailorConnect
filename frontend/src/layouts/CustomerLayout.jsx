@@ -1,0 +1,193 @@
+import { useState } from 'react';
+import {
+  Bell,
+  Calendar,
+  CreditCard,
+  Heart,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Ruler,
+  Search,
+  Shirt,
+  User,
+  UserCog,
+  X,
+} from 'lucide-react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { BrandLogo } from '../components/common/BrandLogo';
+import { useAuth } from '../context/AuthContext';
+
+const TOP_LINKS = [
+  { label: 'Home', to: '/' },
+  { label: 'Collections', to: '/collections' },
+  { label: 'Design Gallery', to: '/design-gallery' },
+  { label: 'Fabrics', to: '/fabrics' },
+  { label: 'Services', to: '/services' },
+];
+
+const CUSTOMER_SIDEBAR = [
+  { label: 'Dashboard', to: '/account', icon: LayoutDashboard, end: true },
+  { label: 'My Measurements', to: '/account/measurements', icon: Ruler },
+  { label: 'My Orders', to: '/account/orders', icon: Shirt },
+  { label: 'Appointments', to: '/account/appointments', icon: Calendar },
+  { label: 'Favourite Designs', to: '/account/favourites', icon: Heart },
+  { label: 'Payments', to: '/account/payments', icon: CreditCard },
+  { label: 'Profile Settings', to: '/account/settings', icon: UserCog },
+];
+
+export function CustomerLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const SidebarNav = ({ onNavigate }) => (
+    <div className="flex h-full flex-col justify-between py-5">
+      <div className="space-y-1 px-3">
+        <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-light/60">
+          Customer Portal
+        </p>
+        {CUSTOMER_SIDEBAR.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                  isActive
+                    ? 'sidebar-link-active shadow-sm'
+                    : 'text-white/75 hover:bg-white/5 hover:text-white'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="mt-2 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/70 transition hover:bg-white/5 hover:text-status-pending"
+        >
+          <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span>Logout</span>
+        </button>
+      </div>
+
+      <div className="mx-3 mt-6 rounded-xl border border-gold/20 bg-navy-800/80 p-3.5 text-xs text-white/70">
+        <p className="font-semibold text-gold-light">Bespoke Care</p>
+        <p className="mt-1 leading-relaxed text-white/60">
+          Need a fitting adjustment? Book an appointment with our master tailors.
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-cream text-navy">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 border-b border-gold/15 bg-navy text-white">
+        <div className="flex h-16 items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label="Toggle customer navigation"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 lg:hidden"
+            >
+              {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+            <Link to="/">
+              <BrandLogo variant="dark" size="sm" />
+            </Link>
+          </div>
+
+          <nav className="hidden items-center gap-6 md:flex">
+            {TOP_LINKS.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="text-sm font-medium text-white/75 transition hover:text-gold-light"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/design-gallery')}
+              aria-label="Search"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <Link
+              to="/account/notifications"
+              aria-label="Notifications"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light"
+            >
+              <Bell className="h-4 w-4" />
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold-light" />
+            </Link>
+            <Link
+              to="/account/settings"
+              className="flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white/90 hover:border-gold/40"
+            >
+              <User className="h-3.5 w-3.5 text-gold-light" />
+              <span className="hidden sm:inline">{user?.name || 'Customer'}</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex flex-1">
+        {/* Desktop Sidebar */}
+        <aside className="hidden w-64 shrink-0 border-r border-gold/10 bg-navy lg:block">
+          <SidebarNav />
+        </aside>
+
+        {/* Mobile Drawer Sidebar */}
+        {sidebarOpen ? (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-navy/60 backdrop-blur-sm"
+              onClick={() => setSidebarOpen(false)}
+            />
+            <aside className="relative z-10 w-64 bg-navy shadow-elevated">
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+                <BrandLogo variant="dark" size="sm" />
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(false)}
+                  className="rounded-lg p-1 text-white/70 hover:bg-white/10"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+            </aside>
+          </div>
+        ) : null}
+
+        {/* Warm Cream Main Content */}
+        <main className="flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-6xl">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
