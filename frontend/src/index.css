@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: #00131E;
+    background-color: #FAF3EA;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  .eyebrow-label {
+    @apply text-xs font-semibold uppercase tracking-[0.2em] text-bronze;
+  }
+
+  .eyebrow-label-gold {
+    @apply text-xs font-semibold uppercase tracking-[0.2em] text-gold-light;
+  }
+
+  .surface-card {
+    @apply rounded-2xl border border-sand/80 bg-white shadow-card;
+  }
+
+  .surface-card-soft {
+    @apply rounded-2xl border border-sand/80 bg-cream-card/70;
+  }
+
+  .sidebar-link-active {
+    background: linear-gradient(90deg, rgba(225, 160, 49, 0.28) 0%, rgba(204, 152, 74, 0.08) 100%);
+    border-left: 3px solid #E1A031;
+    color: #F5CE75;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .animate-shape-marquee {
+    display: flex;
+    width: max-content;
+    animation: shape-marquee 34s linear infinite;
+  }
+
+  .animate-shape-marquee:hover {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes shape-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
