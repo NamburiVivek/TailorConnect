@@ -6,25 +6,33 @@ import { AdminDashboardPage, AdminModuleShell } from '../pages/admin/AdminPortal
 import {
   CustomerAppointmentsPage,
   CustomerBookAppointmentPage,
-  CustomerDashboardPage,
-  CustomerFavouritesPage,
-  CustomerMeasurementsPage,
-  CustomerNotificationsPage,
+} from '../pages/customer/AppointmentsPages';
+import { CustomerDashboardPage } from '../pages/customer/CustomerDashboardPage';
+import { CustomerFavouritesPage } from '../pages/customer/FavouriteDesignsPage';
+import { CustomerMeasurementsPage } from '../pages/customer/MeasurementsPage';
+import {
   CustomerOrderDetailsPage,
   CustomerOrdersPage,
+} from '../pages/customer/OrdersPages';
+import {
+  CustomerCheckoutPage,
+  CustomerInvoicePage,
+  CustomerPaymentConfirmationPage,
+  CustomerPaymentHistoryPage,
+  CustomerPaymentMethodsPage,
   CustomerPaymentsPage,
-  CustomerPaymentSubpage,
+} from '../pages/customer/PaymentsPages';
+import {
+  CustomerNotificationsPage,
   CustomerSettingsPage,
-} from '../pages/customer/CustomerPortalShells';
+} from '../pages/customer/SettingsPages';
 import { AdminLoginPage, LoginPage, RegisterPage } from '../pages/public/AuthPages';
 import { DesignSystemPage } from '../pages/public/DesignSystemPage';
 import { HomePage } from '../pages/public/HomePage';
-import {
-  CollectionsPage,
-  DesignGalleryPage,
-  FabricsPage,
-  ServicesPage,
-} from '../pages/public/PublicCatalogShells';
+import { CollectionsPage } from '../pages/public/CollectionsPage';
+import { DesignGalleryPage } from '../pages/public/DesignGalleryPage';
+import { FabricsPage } from '../pages/public/FabricsPage';
+import { ServicesPage } from '../pages/public/ServicesPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRoutes() {
@@ -53,51 +61,11 @@ export function AppRoutes() {
           <Route path="appointments/book" element={<CustomerBookAppointmentPage />} />
           <Route path="favourites" element={<CustomerFavouritesPage />} />
           <Route path="payments" element={<CustomerPaymentsPage />} />
-          <Route
-            path="payments/checkout"
-            element={
-              <CustomerPaymentSubpage
-                title="Make Payment"
-                description="4-step Razorpay checkout: Select Item → Payment Method → Pay → Confirmation."
-              />
-            }
-          />
-          <Route
-            path="payments/history"
-            element={
-              <CustomerPaymentSubpage
-                title="Payment History"
-                description="Filterable ledger of all transactions, PDF receipts, and retry actions."
-              />
-            }
-          />
-          <Route
-            path="payments/methods"
-            element={
-              <CustomerPaymentSubpage
-                title="Saved Payment Methods"
-                description="Tokenised masked cards, UPI IDs, net banking, and wallets."
-              />
-            }
-          />
-          <Route
-            path="payments/confirmation"
-            element={
-              <CustomerPaymentSubpage
-                title="Payment Confirmation"
-                description="Verified transaction summary, receipt resend, and next order step."
-              />
-            }
-          />
-          <Route
-            path="payments/invoice/:invoiceId"
-            element={
-              <CustomerPaymentSubpage
-                title="Invoice & Receipt"
-                description="Itemised studio tax invoice, payment timeline, print and PDF download."
-              />
-            }
-          />
+          <Route path="payments/checkout" element={<CustomerCheckoutPage />} />
+          <Route path="payments/history" element={<CustomerPaymentHistoryPage />} />
+          <Route path="payments/methods" element={<CustomerPaymentMethodsPage />} />
+          <Route path="payments/confirmation" element={<CustomerPaymentConfirmationPage />} />
+          <Route path="payments/invoice/:invoiceId" element={<CustomerInvoicePage />} />
           <Route path="settings" element={<CustomerSettingsPage />} />
           <Route path="notifications" element={<CustomerNotificationsPage />} />
         </Route>
