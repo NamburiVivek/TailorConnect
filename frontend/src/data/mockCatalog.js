@@ -1,3 +1,9 @@
+import catEthnicImg from '../assets/cat-ethnic.jpg';
+import catShirtsImg from '../assets/cat-shirts.jpg';
+import catWomensImg from '../assets/cat-womens.jpg';
+import craftDetailsImg from '../assets/craft-details.jpg';
+import heroTailorImg from '../assets/hero-tailor.jpg';
+
 /**
  * Mock catalog dataset for Phase 3 Public Website pages.
  * Covers both Men's & Women's bespoke garments, design gallery looks, fabrics, and services.
@@ -16,6 +22,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Super 120s Wool', 'Italian Wool-Silk', 'Belgian Linen'],
     customisations: ['Notch / Peak / Shawl Lapel', 'Horn or Brass Buttons', 'Bemberg Lining', 'Working Cuff'],
     swatch: 'from-[#071D2E] via-[#123650] to-[#00131E]',
+    image: heroTailorImg,
   },
   {
     id: 'col-shirts',
@@ -29,6 +36,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['2-Ply Egyptian Cotton', 'Sea-Island Poplin', 'Belgian Linen'],
     customisations: ['Cutaway / Spread / Mandarin Collar', 'Single or French Cuff', 'Placket & Monogram'],
     swatch: 'from-[#1C384E] via-[#2F5878] to-[#102230]',
+    image: catShirtsImg,
   },
   {
     id: 'col-sherwanis',
@@ -42,6 +50,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Tussar Raw Silk', 'Micro Velvet', 'Jacquard Brocade'],
     customisations: ['Mandarin Collar Height', 'Antique Zari Buttons', 'Resham Embroidery', 'Stole Pairing'],
     swatch: 'from-[#4E3C26] via-[#7A6141] to-[#2B2014]',
+    image: catEthnicImg,
   },
   {
     id: 'col-waistcoats',
@@ -55,6 +64,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Super 120s Wool', 'Cotton Twill', 'Raw Silk'],
     customisations: ['Double-Pleated / Flat Front', 'Side Tab Adjusters', '5-Button / Double-Breasted Vest'],
     swatch: 'from-[#232930] via-[#3A434D] to-[#13171B]',
+    image: craftDetailsImg,
   },
   {
     id: 'col-kurtis',
@@ -68,6 +78,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Silk Chanderi', 'Mulmul Cotton', 'Pure Linen'],
     customisations: ['Neckline & Back Cutout', 'Sleeve Length & Flare', 'Gota / Thread Border', 'Matching Dupatta'],
     swatch: 'from-[#5D4A3E] via-[#8B7160] to-[#3A2D25]',
+    image: catEthnicImg,
   },
   {
     id: 'col-blouses',
@@ -81,6 +92,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Katan Silk', 'Tissue Organza', 'Raw Silk'],
     customisations: ['Boat / Sweetheart / Deep-V Back', 'Princess Cut Darting', 'Elbow / Puff Sleeves', 'Dori & Tassels'],
     swatch: 'from-[#632432] via-[#8C374A] to-[#36111A]',
+    image: catWomensImg,
   },
   {
     id: 'col-lehengas',
@@ -94,6 +106,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Pure Katan Silk', 'Micro Velvet', 'Silk Organza'],
     customisations: ['16 to 24 Panel Flare', 'Can-Can Volume Level', 'Zardozi / Mirror Work', 'Custom Waistband'],
     swatch: 'from-[#4A121E] via-[#762133] to-[#270910]',
+    image: catWomensImg,
   },
   {
     id: 'col-gowns',
@@ -107,6 +120,7 @@ export const COLLECTIONS_CATALOG = [
     fabrics: ['Silk Crepe', 'Satin Georgette', 'Brocade Blend'],
     customisations: ['Corset / Draped Bodice', 'Train or Floor Hem', 'Concealed Pockets', 'Cape / Belt Detailing'],
     swatch: 'from-[#10382C] via-[#1C5846] to-[#09211A]',
+    image: catWomensImg,
   },
 ];
 
@@ -122,6 +136,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 16800,
     days: '12 Days',
     swatch: 'from-[#071D2E] via-[#10324B] to-[#00131E]',
+    image: heroTailorImg,
     details: 'Peak lapel, natural horn buttons, half-canvas chest construction, and breathable Bemberg lining.',
     customisations: ['6x2 Button Stance', 'Side-Tab Trousers', 'Custom Monogram'],
   },
@@ -136,6 +151,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 21500,
     days: '15 Days',
     swatch: 'from-[#4E3C26] via-[#7A6141] to-[#2B2014]',
+    image: catEthnicImg,
     details: 'Structured Mandarin collar with antique brass buttons, subtle tonal embroidery, and tailored churidar.',
     customisations: ['Collar Height', 'Pocket Square & Stole', 'Button Finish'],
   },
@@ -150,6 +166,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 28500,
     days: '21 Days',
     swatch: 'from-[#4A121E] via-[#762133] to-[#270910]',
+    image: catWomensImg,
     details: '18-panel flared ghera, engineered sweetheart blouse, balanced waist construction, and scalloped organza dupatta.',
     customisations: ['Blouse Back Depth', 'Can-Can Structure', 'Latkan Tassels'],
   },
@@ -164,6 +181,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 3400,
     days: '5 Days',
     swatch: 'from-[#1C384E] via-[#2F5878] to-[#112433]',
+    image: catShirtsImg,
     details: 'Floating collar interlining, single-needle side seams, and genuine mother-of-pearl buttons.',
     customisations: ['Spread / Cutaway Collar', 'Monogram Initials', 'Cuff Style'],
   },
@@ -178,6 +196,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 13200,
     days: '11 Days',
     swatch: 'from-[#10382C] via-[#1C5846] to-[#09211A]',
+    image: catWomensImg,
     details: 'Bias-cut silhouette with structured inner bodice, concealed side zip, and heel-adjusted floor hem.',
     customisations: ['Neckline Drape', 'Slit & Hem Length', 'Inner Corset Boning'],
   },
@@ -192,6 +211,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 19200,
     days: '14 Days',
     swatch: 'from-[#232930] via-[#3A434D] to-[#13171B]',
+    image: craftDetailsImg,
     details: 'Notch lapel jacket paired with a tailored 5-button waistcoat and crisp flat-front trousers.',
     customisations: ['Waistcoat Lapel', 'Trouser Break', 'Lining Colour'],
   },
@@ -206,6 +226,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 7800,
     days: '9 Days',
     swatch: 'from-[#5D4A3E] via-[#8B7160] to-[#3A2D25]',
+    image: catEthnicImg,
     details: 'Lightweight mulmul cotton lining, custom sleeve pitch, and hand-finished gota border detailing.',
     customisations: ['Keyhole / Boat Neck', 'Churidar or Palazzo', 'Dupatta Edging'],
   },
@@ -220,6 +241,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 4600,
     days: '6 Days',
     swatch: 'from-[#632432] via-[#8C374A] to-[#36111A]',
+    image: catWomensImg,
     details: 'Princess-seam darting with zero-gape neckline engineering, padded support, and elbow-length sleeves.',
     customisations: ['Back Tie / Hook Closure', 'Elbow / Cap Sleeve', 'Piping Trim'],
   },
@@ -234,6 +256,7 @@ export const DESIGN_GALLERY_ITEMS = [
     price: 6900,
     days: '8 Days',
     swatch: 'from-[#7A6B57] via-[#9C8A72] to-[#4A3F32]',
+    image: catShirtsImg,
     details: 'Breathable unlined summer overshirt with pleated bellows pockets and horn buttons.',
     customisations: ['Belt / Straight Waist', 'Pocket Flap Shape', 'Sleeve Tab'],
   },
