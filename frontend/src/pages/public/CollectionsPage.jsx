@@ -144,20 +144,38 @@ export function CollectionsPage() {
                 className="flex flex-col justify-between overflow-hidden transition hover:-translate-y-1 hover:border-gold"
               >
                 <div>
-                  <div className={`bg-gradient-to-br ${item.swatch} p-5 text-white`}>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="rounded-full border border-white/25 bg-navy/50 px-2.5 py-0.5 font-semibold">
-                        {item.audience}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-gold-light">
-                        <Clock className="h-3.5 w-3.5" />
-                        {item.stitchingDays}
-                      </span>
+                  <div className="relative h-48 overflow-hidden bg-navy p-5 text-white">
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="absolute inset-0 h-full w-full object-cover transition duration-500 hover:scale-105"
+                      />
+                    ) : null}
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(0,19,30,0.28) 0%, rgba(0,19,30,0.4) 45%, rgba(0,19,30,0.92) 100%)',
+                      }}
+                    />
+                    <div className="relative flex h-full flex-col justify-between">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="rounded-full border border-white/25 bg-navy/60 px-2.5 py-0.5 font-semibold backdrop-blur-sm">
+                          {item.audience}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-navy/55 px-2.5 py-0.5 text-gold-light backdrop-blur-sm">
+                          <Clock className="h-3.5 w-3.5" />
+                          {item.stitchingDays}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-[11px] uppercase tracking-widest text-gold-light">
+                          {item.categoryTag}
+                        </p>
+                        <h2 className="mt-0.5 font-serif text-2xl font-semibold">{item.name}</h2>
+                      </div>
                     </div>
-                    <p className="mt-4 text-[11px] uppercase tracking-widest text-gold-light">
-                      {item.categoryTag}
-                    </p>
-                    <h2 className="mt-0.5 font-serif text-2xl font-semibold">{item.name}</h2>
                   </div>
 
                   <div className="space-y-4 p-5">

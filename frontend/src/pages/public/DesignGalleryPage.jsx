@@ -161,9 +161,23 @@ export function DesignGalleryPage() {
                   padding="p-0"
                   className="overflow-hidden transition hover:-translate-y-1 hover:border-gold"
                 >
-                  <div className={`relative h-52 bg-gradient-to-br ${item.swatch} p-5 text-white`}>
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-full border border-white/25 bg-navy/50 px-2.5 py-0.5 text-[11px] font-semibold">
+                  <div className="relative h-52 overflow-hidden bg-navy p-5 text-white">
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    ) : null}
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(0,19,30,0.22) 0%, rgba(0,19,30,0.25) 45%, rgba(0,19,30,0.92) 100%)',
+                      }}
+                    />
+                    <div className="relative flex items-center justify-between">
+                      <span className="rounded-full border border-white/25 bg-navy/60 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-sm">
                         {item.audience} • {item.occasion}
                       </span>
                       <button
@@ -173,7 +187,7 @@ export function DesignGalleryPage() {
                         className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${
                           isSaved
                             ? 'border-gold-light bg-gold-light text-navy'
-                            : 'border-white/30 bg-navy/40 text-white hover:border-gold-light'
+                            : 'border-white/30 bg-navy/50 text-white hover:border-gold-light'
                         }`}
                       >
                         <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />

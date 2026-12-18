@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -17,6 +17,8 @@ import {
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
+import { getDesignGallery } from '../services/catalogService';
+import { getCustomerOrders } from '../services/customerService';
 
 const TOP_LINKS = [
   { label: 'Home', to: '/' },
@@ -38,8 +40,22 @@ const CUSTOMER_SIDEBAR = [
 
 export function CustomerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+
+  const searchHits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const orders = getCustomerOrders()
+      .filter((o) => o.id.toLowerCase().includes(q) || o.garmentName.toLowerCase().includes(q))
+      .map((o) => ({ id: o.id, title: `#${o.id} — ${o.garmentName}`, type: 'My Order', to: `/account/orders/${o.id}` }));
+    const designs = getDesignGallery()
+      .filter((d) => d.title.toLowerCase().includes(q))
+      .map((d) => ({ id: d.id, title: d.title, type: 'Design', to: '/design-gallery' }));
+    return [...orders, ...designs].slice(0, 6);
+  }, [query]);
 
   const handleLogout = () => {
     logout();
@@ -127,8 +143,8 @@ export function CustomerLayout() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate('/design-gallery')}
-              aria-label="Search"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search orders and designs"
               className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light"
             >
               <Search className="h-4 w-4" />
@@ -188,6 +204,61 @@ export function CustomerLayout() {
           </div>
         </main>
       </div>
+
+      {searchOpen ? (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-navy/75 p-4 pt-20 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-gold/30 bg-cream-light p-5 shadow-elevated">
+            <div className="flex items-center gap-3 border-b border-sand pb-3">
+              <Search className="h-4 w-4 text-bronze" />
+              <input
+                type="search"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search your orders (e.g., TS2026) or designs..."
+                className="flex-1 bg-transparent text-sm text-navy placeholder:text-navy/45 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setQuery('');
+                }}
+                className="rounded-lg p-1 text-navy/60 hover:bg-cream-card"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 max-h-64 overflow-y-auto divide-y divide-sand/60">
+              {!query.trim() ? (
+                <p className="py-4 text-center text-xs text-navy/60">
+                  Type an order ID, garment name, or design style.
+                </p>
+              ) : searchHits.length === 0 ? (
+                <p className="py-4 text-center text-xs text-navy/60">No matching records.</p>
+              ) : (
+                searchHits.map((hit) => (
+                  <button
+                    key={`${hit.type}-${hit.id}`}
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setQuery('');
+                      navigate(hit.to);
+                    }}
+                    className="flex w-full items-center justify-between py-2.5 text-left text-xs hover:text-bronze"
+                  >
+                    <span className="font-semibold text-navy">{hit.title}</span>
+                    <span className="rounded-full border border-sand bg-white px-2.5 py-0.5 text-[10px] font-semibold text-bronze">
+                      {hit.type}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
