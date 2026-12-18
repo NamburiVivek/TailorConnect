@@ -5,7 +5,7 @@ Single-shop, role-based web application for custom tailoring (**Customer Portal*
 ## Phase 1 Status
 
 - **Frontend Stack:** React 18, Vite, Tailwind CSS, React Router, Lucide React, Recharts.
-- **Design System:** Bespoke dark midnight navy (`#00131E`), gold accents (`#F5CE75` / `#E1A031`), bronze (`#AE6223`), warm cream (`#FAF3EA`), `Cormorant Garamond` headings, `Plus Jakarta Sans` body typography, and pastel order status chips.
+- **Design System:** Bespoke dark midnight navy (`#00131E`), gold accents (`#F5CE75` / `#E1A031`), bronze (`#AE6223`), warm cream (`#FAF3EA`), `Fraunces` editorial headings, `Manrope` body typography, and pastel order status chips.
 - **Layouts & Routing Shell:**
   - `PublicLayout.jsx`: `/`, `/collections`, `/design-gallery`, `/fabrics`, `/services`, `/design-system`, `/login`, `/register`
   - `CustomerLayout.jsx`: `/account/*` protected by `ProtectedRoute` (`role="customer"`)

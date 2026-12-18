@@ -34,7 +34,7 @@ export function DesignSystemPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-navy/70">
           Bespoke tailoring tokens derived from the project brief: midnight navy, gold accents,
-          warm cream surfaces, Cormorant Garamond headings, Plus Jakarta Sans body text, and unified
+          warm cream surfaces, Fraunces editorial headings, Manrope body text, and unified
           Customer/Admin order status mapping.
         </p>
       </div>
@@ -59,15 +59,15 @@ export function DesignSystemPage() {
         <Card className="space-y-4">
           <h2 className="font-serif text-xl font-semibold text-navy">Typography Scale</h2>
           <div className="space-y-3 border-t border-sand/60 pt-4">
-            <Eyebrow>Eyebrow Label (Plus Jakarta Sans Uppercase)</Eyebrow>
+            <Eyebrow>Eyebrow Label (Manrope Uppercase)</Eyebrow>
             <p className="font-serif text-4xl font-semibold text-navy">
-              Cormorant Garamond — Bespoke Heading
+              Fraunces — Bespoke Editorial Heading
             </p>
-            <p className="font-serif text-2xl italic font-semibold text-bronze">
-              Cormorant Garamond Italic — Accent Phrase
+            <p className="font-serif text-2xl italic font-medium text-bronze">
+              Fraunces Italic — Luxury Accent Phrase
             </p>
             <p className="text-sm leading-relaxed text-navy/75">
-              Plus Jakarta Sans Body — Clean modern sans-serif for measurements, order tables,
+              Manrope Body — Clean modern geometric sans-serif for measurements, order tables,
               dashboard insights, and multi-step forms.
             </p>
           </div>
