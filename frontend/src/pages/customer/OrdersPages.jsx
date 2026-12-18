@@ -19,8 +19,12 @@ import { Button, Card, Eyebrow, OrderTracker, StatusChip } from '../../component
 import { mapAdminStatusToCustomer } from '../../constants/tailoring';
 import {
   addOrderAlterationOrMessage,
+  createCustomerOrder,
   getCustomerOrders,
+  getMeasurementHistory,
 } from '../../services/customerService';
+import { getCollections, getDesignGallery, getFabrics } from '../../services/catalogService';
+import { Check } from 'lucide-react';
 
 const ORDER_TABS = ['All Orders', 'In Progress', 'Ready for Pickup', 'Completed'];
 
@@ -68,7 +72,7 @@ export function CustomerOrdersPage() {
             Track stitching milestones, garment details, and invoices for every custom order.
           </p>
         </div>
-        <Button variant="primary" size="sm" onClick={() => navigate('/collections')}>
+        <Button variant="primary" size="sm" onClick={() => navigate('/account/orders/new')}>
           <Plus className="h-4 w-4" /> Create Custom Order
         </Button>
       </div>

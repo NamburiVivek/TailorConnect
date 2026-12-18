@@ -69,6 +69,33 @@ export function getCustomerOrders() {
   return readStore(KEYS.orders, INITIAL_ORDERS);
 }
 
+export function createCustomerOrder(newOrder) {
+  const list = getCustomerOrders();
+  const created = {
+    id: `TS${Math.floor(2030 + Math.random() * 900)}`,
+    date: new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    dueDate: 'Within 14 Days',
+    paidAmount: 0,
+    adminStatus: 'pending',
+    timeline: [
+      {
+        stage: 'Order Submitted',
+        time: 'Just now',
+        note: 'Submitted for tailor review and final price confirmation.',
+      },
+    ],
+    messages: [],
+    swatch: 'from-[#071D2E] via-[#10324B] to-[#00131E]',
+    ...newOrder,
+  };
+  writeStore(KEYS.orders, [created, ...list]);
+  return created;
+}
+
 export function addOrderAlterationOrMessage(orderId, payload) {
   const list = getCustomerOrders().map((order) => {
     if (order.id !== orderId) return order;

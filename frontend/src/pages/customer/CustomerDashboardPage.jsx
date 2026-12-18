@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import heroTailorImg from '../../assets/hero-tailor.jpg';
 import { Button, Card, OrderTracker, StatusChip } from '../../components/ui';
 import { mapAdminStatusToCustomer } from '../../constants/tailoring';
 import { useAuth } from '../../context/AuthContext';
@@ -23,7 +24,7 @@ import {
 const QUICK_ACTIONS = [
   { label: 'Book Appointment', to: '/account/appointments/book', icon: Calendar },
   { label: 'Add / Update Measurements', to: '/account/measurements', icon: Ruler },
-  { label: 'Create Custom Order', to: '/collections', icon: Shirt },
+  { label: 'Create Custom Order', to: '/account/orders/new', icon: Shirt },
   { label: 'Explore Fabrics', to: '/fabrics', icon: Sparkles },
   { label: 'Browse Design Gallery', to: '/design-gallery', icon: ImageIcon },
 ];
@@ -50,20 +51,25 @@ export function CustomerDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-navy-banner p-6 text-white shadow-card sm:p-8">
+      {/* Welcome Banner with Atelier Photography */}
+      <div className="relative overflow-hidden rounded-2xl bg-navy text-white shadow-card">
+        <img
+          src={heroTailorImg}
+          alt="SHAPE Bespoke Studio"
+          className="absolute inset-0 h-full w-full object-cover object-right opacity-65"
+        />
         <div
-          className="pointer-events-none absolute inset-0 opacity-25"
+          className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle at 85% 30%, rgba(245, 206, 117, 0.35), transparent 55%)',
+              'linear-gradient(95deg, #00131E 0%, #00131E 45%, rgba(0,19,30,0.65) 75%, rgba(0,19,30,0.25) 100%)',
           }}
         />
-        <div className="relative max-w-xl">
+        <div className="relative max-w-xl p-6 sm:p-8">
           <h1 className="font-serif text-3xl font-semibold sm:text-4xl">
             Welcome Back{user?.name ? `, ${user.name.split(' ')[0]}` : ''}!
           </h1>
-          <p className="mt-2 text-sm text-white/75">
+          <p className="mt-2 text-sm text-white/80">
             Manage your orders, measurements, appointments, and style preferences in one place.
           </p>
           <div className="mt-4 h-0.5 w-14 bg-gold-light" />
