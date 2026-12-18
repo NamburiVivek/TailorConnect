@@ -16,12 +16,18 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  UserCheck,
   X,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import catEthnicImg from '../../assets/cat-ethnic.jpg';
+import catShirtsImg from '../../assets/cat-shirts.jpg';
+import catWomensImg from '../../assets/cat-womens.jpg';
+import craftDetailsImg from '../../assets/craft-details.jpg';
+import heroTailorImg from '../../assets/hero-tailor.jpg';
 import { Button, Card, Eyebrow } from '../../components/ui';
-import { GARMENT_CATEGORIES } from '../../constants/tailoring';
 import { useAuth } from '../../context/AuthContext';
+import { loadFavouriteIds, toggleFavouriteId } from '../../services/catalogService';
 
 const VALUE_PROPS = [
   {
@@ -55,40 +61,49 @@ const VALUE_PROPS = [
     target: '#gallery',
   },
   {
-    icon: Check,
+    icon: UserCheck,
     title: 'Trial Fit Guarantee',
     subtitle: 'Complimentary adjustments before final press',
     target: '#reviews',
   },
 ];
 
-const HERO_SPOTLIGHTS = [
+const SHOWCASE_CATEGORIES = [
   {
-    id: 'mens',
-    label: "Men's Bespoke",
-    title: 'Midnight Merino Two-Piece Suit',
-    fabric: 'Super 120s Australian Wool • Full Canvas',
-    turnaround: '10–14 Days',
-    price: '₹14,500',
-    accent: 'from-navy-800 via-[#0C2538] to-navy',
+    id: 'shirts',
+    name: 'Shirts',
+    tagline: 'Everyday, Elevated',
+    audience: 'Men & Women',
+    startingPrice: 2800,
+    image: catShirtsImg,
+    filterMatch: 'Shirts',
   },
   {
-    id: 'womens',
-    label: "Women's Couture",
-    title: 'Zari-Border Silk Lehenga & Blouse',
-    fabric: 'Pure Mulberry Silk • Hand-Embroidered',
-    turnaround: '14–21 Days',
-    price: '₹24,000',
-    accent: 'from-[#2A131C] via-[#1B1226] to-navy',
+    id: 'suits',
+    name: 'Suits & Blazers',
+    tagline: 'Sharp & Timeless',
+    audience: 'Men & Unisex',
+    startingPrice: 12500,
+    image: heroTailorImg,
+    filterMatch: 'Suits & Blazers',
   },
   {
-    id: 'portals',
-    label: 'Live Portals',
-    title: 'Customer & Tailor Workspace',
-    fabric: 'Track orders, measurements & studio schedule',
-    turnaround: 'Phase 1 Shell',
-    price: 'Interactive',
-    accent: 'from-navy via-navy-800 to-[#142B3C]',
+    id: 'ethnic',
+    name: 'Ethnic Wear',
+    tagline: 'Tradition, Reimagined',
+    audience: 'Men & Women',
+    startingPrice: 18000,
+    image: catEthnicImg,
+    filterMatch: 'Sherwanis & Bandhgalas',
+  },
+  {
+    id: 'couture',
+    name: 'Dresses & Lehengas',
+    tagline: 'Elegant & Custom',
+    audience: 'Women',
+    startingPrice: 9500,
+    image: catWomensImg,
+    filterMatch: 'Kurtis & Lehengas',
   },
 ];
 
@@ -96,34 +111,34 @@ const PROCESS_STEPS = [
   {
     step: '01',
     title: 'Style & Fabric Consultation',
-    duration: '30 mins • In-Studio or Virtual',
+    duration: '30 mins • In-Studio',
     summary:
-      'Discuss the occasion, silhouette, lapel or neckline style, and feel fabric swatches curated for climate and drape.',
-    highlights: ['Curated fabric pairings', 'Custom collar, sleeve & lining choices', 'Transparent quote breakdown'],
+      'Explore silhouettes, lapel or neckline cuts, and handpicked cloth swatches balanced for season, drape, and occasion.',
+    highlights: ['Curated fabric pairings', 'Collar, sleeve & lining choices', 'Transparent upfront quote'],
   },
   {
     step: '02',
     title: 'Precision Measurement Profile',
-    duration: '20 mins • Saved to Your Account',
+    duration: '20 mins • Saved Forever',
     summary:
-      'We capture your posture, shoulder slope, chest, waist, and sleeve balance once—ready for effortless future orders.',
-    highlights: ['History tracked with "Current" badge', 'Supports cm & inches', 'Free re-checks anytime'],
+      'Our master fitter captures posture, shoulder pitch, and 22 body points once—stored in your portal for effortless future orders.',
+    highlights: ['Versioned measurement history', 'Supports cm & inches', 'Free fit updates anytime'],
   },
   {
     step: '03',
     title: 'Pattern Drafting & Stitching',
-    duration: '7–12 Days • Master Tailors',
+    duration: '7–14 Days • Master Atelier',
     summary:
-      'Individual paper patterns are cut per client and stitched through our tracked Cutting, Stitching, and Finishing stages.',
-    highlights: ['Live 4-step customer tracker', 'Reinforced seams & horn/mother-of-pearl buttons', '6-point quality check'],
+      'An individual paper pattern is cut per client and tracked live from Cutting and Stitching through Finishing and Quality Check.',
+    highlights: ['4-step live order tracker', 'Horn & mother-of-pearl trim', '6-point QC inspection'],
   },
   {
     step: '04',
     title: 'Trial Fitting & Final Press',
-    duration: '15 mins • Studio Pickup or Delivery',
+    duration: '15 mins • Studio Pickup',
     summary:
-      'Try your garment with our master fitter for micro-adjustments before final steam pressing and garment-bag delivery.',
-    highlights: ['Complimentary minor alterations', 'Detailed fit notes archived', 'Ready-for-pickup notifications'],
+      'Experience your first basted try-on with complimentary micro-adjustments before steam pressing and breathable garment-bag delivery.',
+    highlights: ['Complimentary trial tweaks', 'Fit notes archived per order', 'Instant pickup alerts'],
   },
 ];
 
@@ -131,9 +146,9 @@ const GALLERY_FILTERS = [
   'All Designs',
   'Suits & Blazers',
   'Shirts',
-  'Ethnic & Sherwanis',
+  'Sherwanis & Bandhgalas',
   'Kurtis & Lehengas',
-  'Dresses & Gowns',
+  'Gowns & Dresses',
 ];
 
 const DESIGN_GALLERY = [
@@ -145,19 +160,19 @@ const DESIGN_GALLERY = [
     fabric: 'Super 120s Navy Wool',
     price: 16800,
     days: '12 Days',
-    swatch: 'from-[#071D2E] via-[#10324B] to-[#00131E]',
-    details: 'Peak lapel, horn buttons, half-canvas chest structure, Bemberg breathable lining.',
+    image: heroTailorImg,
+    details: 'Peak lapel, natural horn buttons, half-canvas chest structure, and breathable Bemberg lining.',
   },
   {
     id: 'des-2',
     title: 'Ivory Raw-Silk Bandhgala Sherwani',
-    category: 'Ethnic & Sherwanis',
+    category: 'Sherwanis & Bandhgalas',
     audience: 'Men',
     fabric: 'Textured Tussar & Raw Silk',
     price: 21500,
     days: '15 Days',
-    swatch: 'from-[#4E3C26] via-[#7A6141] to-[#2B2014]',
-    details: 'Mandarin collar with antique brass buttons, tonal resham detailing, tailored churidar.',
+    image: catEthnicImg,
+    details: 'Mandarin collar with antique brass buttons, tonal resham embroidery, and tailored churidar.',
   },
   {
     id: 'des-3',
@@ -167,8 +182,8 @@ const DESIGN_GALLERY = [
     fabric: 'Pure Katan Silk & Organza',
     price: 28500,
     days: '21 Days',
-    swatch: 'from-[#4A121E] via-[#762133] to-[#270910]',
-    details: 'Custom blouse neckline, 18-panel flared ghera, can-can structured drape, scalloped dupatta.',
+    image: catWomensImg,
+    details: 'Custom blouse neckline, 18-panel flared ghera, balanced waist structure, and scalloped dupatta.',
   },
   {
     id: 'des-4',
@@ -178,41 +193,30 @@ const DESIGN_GALLERY = [
     fabric: '2-Ply Egyptian Cotton',
     price: 3400,
     days: '5 Days',
-    swatch: 'from-[#1C384E] via-[#2F5878] to-[#112433]',
-    details: 'Cutaway collar, single-needle side seams, mother-of-pearl buttons, monogrammed cuff.',
+    image: catShirtsImg,
+    details: 'Cutaway collar, single-needle side seams, mother-of-pearl buttons, and discreet cuff monogram.',
   },
   {
     id: 'des-5',
-    title: 'Emerald Draped Evening Gown',
-    category: 'Dresses & Gowns',
+    title: 'Burgundy Hand-Embroidered Couture Gown',
+    category: 'Gowns & Dresses',
     audience: 'Women',
-    fabric: 'Silk Crepe & Satin Lining',
-    price: 13200,
-    days: '11 Days',
-    swatch: 'from-[#10382C] via-[#1C5846] to-[#09211A]',
-    details: 'Bias-cut bodice, concealed side zip, custom waist cinch, floor-length tailored hem.',
+    fabric: 'Silk Crepe & Zari Thread',
+    price: 14900,
+    days: '14 Days',
+    image: catWomensImg,
+    details: 'Contoured inner bodice, concealed side zip, heel-calibrated floor hem, and hand-finished neckline.',
   },
   {
     id: 'des-6',
-    title: 'Charcoal Herringbone Three-Piece',
+    title: 'Bespoke Workshop Two-Piece Blazer',
     category: 'Suits & Blazers',
     audience: 'Men',
     fabric: 'Italian Wool-Silk Blend',
-    price: 19200,
-    days: '14 Days',
-    swatch: 'from-[#232930] via-[#3A434D] to-[#13171B]',
-    details: 'Notch lapel jacket with matching 5-button waistcoat and side-tab tailored trousers.',
-  },
-  {
-    id: 'des-7',
-    title: 'Pastel Chikankari Anarkali Kurta Set',
-    category: 'Kurtis & Lehengas',
-    audience: 'Women',
-    fabric: 'Mulmul Cotton & Silk Chanderi',
-    price: 7800,
-    days: '9 Days',
-    swatch: 'from-[#5D4A3E] via-[#8B7160] to-[#3A2D25]',
-    details: 'Breathable cotton lining, custom sleeve length, hand-finished gota edging.',
+    price: 18400,
+    days: '13 Days',
+    image: craftDetailsImg,
+    details: 'Hand-basted shoulder roll, functional surgeon cuffs, and custom pocket-square lining.',
   },
 ];
 
@@ -246,90 +250,79 @@ const TESTIMONIALS = [
     name: 'Arjun R.',
     garment: 'Midnight Custom Suit',
     category: 'Suits & Shirts',
-    quote:
-      'The shoulder drape and waist taper were spot on from the very first trial. Every stitch feels intentional.',
+    quote: 'The fit was exactly what I wanted. The attention to detail across the shoulders was wonderful.',
   },
   {
     name: 'Priya S.',
     garment: 'Bridal Silk Lehenga & Blouse',
     category: 'Ethnic & Bridal',
-    quote:
-      'From selecting the raw silk swatch to the final blouse fitting, the team made the entire experience calm and effortless.',
+    quote: 'A lovely experience from choosing the raw silk swatch to the final blouse fitting.',
   },
   {
     name: 'Karthik M.',
     garment: '3x Sea-Island Cotton Shirts',
     category: 'Suits & Shirts',
-    quote:
-      'Having my measurements saved means reordering shirts takes two minutes. Best collar roll I have ever worn.',
+    quote: 'Professional, personal, and beautifully finished. Having my measurements saved makes reordering effortless.',
   },
   {
     name: 'Meera V.',
     garment: 'Chanderi Kurti & Palazzo Set',
     category: 'Ethnic & Bridal',
-    quote:
-      'Finally a tailoring studio that tracks progress clearly online and delivers right on the promised date.',
+    quote: 'Tracking my outfit live from stitching to ready-for-pickup gave me complete peace of mind.',
   },
   {
     name: 'Rohan K.',
     garment: 'Ivory Bandhgala Sherwani',
     category: 'Ethnic & Bridal',
-    quote:
-      'My reception bandhgala fit like a second skin while still feeling comfortable through a 6-hour evening.',
+    quote: 'Felt weightless and crisp through a six-hour wedding reception—truly bespoke craftsmanship.',
   },
   {
     name: 'Ananya D.',
     garment: 'Structured Linen Blazer',
     category: 'Suits & Shirts',
-    quote:
-      'The breathable lining and custom sleeve pitch transformed a classic linen blazer into my favourite travel piece.',
+    quote: 'Clean drape, breathable lining, and zero gape around the collar. Worth every visit.',
   },
 ];
 
 const FAQS = [
   {
-    q: 'Do I need to know my measurements before registering?',
-    a: 'No. You can skip measurements during registration and either enter them later or book a 20-minute studio measurement session.',
+    q: 'Do I need my measurements ready before creating an account?',
+    a: 'Not at all. You can skip the measurement step during sign-up and either add them later or book a 20-minute in-studio measurement session.',
   },
   {
-    q: 'How do customer order tracking stages map to tailor production?',
-    a: 'Your dashboard shows 4 clear milestones (Confirmed → Stitching → Finishing → Ready), powered in real time by our 6-stage workshop pipeline.',
+    q: 'How are my orders tracked inside the portal?',
+    a: 'Every garment updates across four clear milestones—Confirmed, Stitching, Finishing, and Ready—directly reflecting our 6-stage atelier workflow.',
   },
   {
-    q: 'Are minor alterations included after trial fitting?',
-    a: 'Yes. Every new custom garment includes complimentary trial-fitting adjustments before final pressing and delivery.',
+    q: 'Are trial fitting adjustments included?',
+    a: 'Yes. Complimentary trial-fitting micro-adjustments are included on every new bespoke outfit before final pressing.',
   },
 ];
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { loginAsCustomer, loginAsAdmin } = useAuth();
+  const { isAuthenticated, role, loginAsCustomer, loginAsAdmin } = useAuth();
   const galleryScrollRef = useRef(null);
 
-  const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [audienceFilter, setAudienceFilter] = useState('All');
   const [activeProcessStep, setActiveProcessStep] = useState(0);
   const [galleryFilter, setGalleryFilter] = useState('All Designs');
-  const [favourites, setFavourites] = useState(['des-1', 'des-3']);
+  const [favourites, setFavourites] = useState(() => loadFavouriteIds());
   const [quickViewDesign, setQuickViewDesign] = useState(null);
 
-  // Interactive style configurator state
   const [selectedGarmentId, setSelectedGarmentId] = useState('suit');
   const [selectedFabricId, setSelectedFabricId] = useState('wool');
   const [selectedFit, setSelectedFit] = useState('Regular Fit');
 
-  // Appointment quick-type & testimonials filter & FAQ accordion
   const [selectedConsultType, setSelectedConsultType] = useState(CONSULTATION_TYPES[0]);
   const [reviewFilter, setReviewFilter] = useState('All');
   const [openFaq, setOpenFaq] = useState(0);
 
-  const activeSpotlight = HERO_SPOTLIGHTS[spotlightIndex];
   const activeProcess = PROCESS_STEPS[activeProcessStep];
 
-  const filteredCategories = GARMENT_CATEGORIES.filter((cat) => {
+  const filteredCategories = SHOWCASE_CATEGORIES.filter((cat) => {
     if (audienceFilter === 'All') return true;
-    if (audienceFilter === 'Men') return cat.audience.includes('Men');
-    return cat.audience.includes('Women');
+    return cat.audience.includes(audienceFilter);
   });
 
   const filteredGallery = DESIGN_GALLERY.filter(
@@ -347,23 +340,16 @@ export function HomePage() {
   const estimatedPrice = chosenGarment.basePrice + chosenFabric.addPrice;
   const estimatedDays = chosenGarment.baseDays + chosenFabric.addDays;
 
-  const toggleFavourite = (id) => {
-    setFavourites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  const handleToggleFav = (id) => {
+    setFavourites(toggleFavouriteId(id));
   };
 
   const scrollGallery = (direction) => {
-    const node = galleryScrollRef.current;
-    if (!node) return;
-    node.scrollBy({ left: direction * 340, behavior: 'smooth' });
+    galleryScrollRef.current?.scrollBy({ left: direction * 340, behavior: 'smooth' });
   };
 
-  const handleCategoryInspect = (categoryName) => {
-    const match = GALLERY_FILTERS.find((f) =>
-      categoryName.toLowerCase().includes(f.split(' ')[0].toLowerCase())
-    );
-    if (match) setGalleryFilter(match);
+  const handleCategoryClick = (filterMatch) => {
+    setGalleryFilter(filterMatch);
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -377,49 +363,58 @@ export function HomePage() {
     }
   };
 
+  const bookingTarget =
+    isAuthenticated && role === 'customer' ? '/account/appointments/book' : '/register';
+
   return (
     <div className="relative">
-      {/* 1. BESPOKE HERO */}
+      {/* 1. FULL-BLEED ATELIER HERO */}
       <section className="relative overflow-hidden bg-navy text-white">
+        <img
+          src={heroTailorImg}
+          alt="SHAPE bespoke tailoring suit on mannequin in warm studio lighting"
+          className="absolute inset-0 h-full w-full object-cover object-right opacity-90"
+        />
         <div
-          className="pointer-events-none absolute inset-0 opacity-35"
+          className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle at 78% 28%, rgba(245, 206, 117, 0.28), transparent 55%)',
+              'linear-gradient(95deg, #00131E 0%, #00131E 38%, rgba(0, 19, 30, 0.80) 60%, rgba(0, 19, 30, 0.25) 100%)',
           }}
         />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
-          <div className="lg:col-span-7">
-            <Eyebrow light>Crafted Around You • Est. Bespoke Studio</Eyebrow>
-            <h1 className="mt-4 font-serif text-5xl font-semibold leading-[1.06] tracking-tight sm:text-6xl lg:text-[4.25rem]">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(0,19,30,0.45) 0%, transparent 28%, rgba(0,19,30,0.75) 100%)',
+          }}
+        />
+
+        <div className="relative mx-auto flex min-h-[540px] max-w-7xl flex-col justify-between px-4 py-16 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-22">
+          <div className="max-w-xl">
+            <Eyebrow light>Crafted Around You • Bespoke Atelier</Eyebrow>
+            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[1.03] tracking-tight sm:text-6xl lg:text-[4.5rem]">
               Your Style.
               <br />
-              <span className="italic text-gold-light">Your Fit.</span>
+              <span className="italic font-medium text-gold-light">Your Fit.</span>
               <br />
               Your Story.
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/75">
-              Experience personal custom tailoring — finely crafted men&apos;s and women&apos;s garments,
-              curated fabrics, saved measurements, and effortless order tracking in one studio.
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-white/80 sm:text-base">
+              Experience the art of personal tailoring — finely crafted men&apos;s and women&apos;s
+              garments, curated fabrics, and a fit that feels uniquely yours.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              <Button
-                variant="gold"
-                size="lg"
-                onClick={() =>
-                  document.getElementById('collections')?.scrollIntoView({ behavior: 'smooth' })
-                }
-              >
+              <Button variant="gold" size="lg" onClick={() => navigate('/collections')}>
                 Explore Collection
                 <ArrowRight className="h-4 w-4" />
               </Button>
               <Button
                 variant="darkOutline"
                 size="lg"
-                onClick={() =>
-                  document.getElementById('appointment-cta')?.scrollIntoView({ behavior: 'smooth' })
-                }
+                className="bg-navy/40 backdrop-blur-sm"
+                onClick={() => navigate(bookingTarget)}
               >
                 <Calendar className="h-4 w-4 text-gold-light" />
                 Book a Consultation
@@ -427,105 +422,41 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Interactive Hero Spotlight Switcher */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-gold/25 bg-navy-800/90 p-5 shadow-elevated backdrop-blur-sm sm:p-6">
-              <div className="flex flex-wrap gap-1.5 rounded-xl bg-navy/80 p-1">
-                {HERO_SPOTLIGHTS.map((item, idx) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSpotlightIndex(idx)}
-                    className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                      spotlightIndex === idx
-                        ? 'bg-gold-light text-navy shadow-sm'
-                        : 'text-white/70 hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              <div
-                className={`mt-4 rounded-xl border border-white/10 bg-gradient-to-br ${activeSpotlight.accent} p-5 transition-all`}
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs text-white/70">
+            <div className="flex flex-wrap items-center gap-5">
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-gold-light" /> Men&apos;s &amp; Women&apos;s Bespoke
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-gold-light" /> Saved Measurement History
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy/70 px-3.5 py-1.5 backdrop-blur-sm">
+              <ShieldCheck className="h-3.5 w-3.5 text-gold-light" />
+              <span>Quick Preview:</span>
+              <button
+                type="button"
+                onClick={() => handlePreviewPortal('customer')}
+                className="font-semibold text-gold-light hover:underline"
               >
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-widest text-gold-light">
-                  <span>{activeSpotlight.label}</span>
-                  <span>{activeSpotlight.turnaround}</span>
-                </div>
-                <h2 className="mt-2 font-serif text-2xl font-semibold text-white">
-                  {activeSpotlight.title}
-                </h2>
-                <p className="mt-1 text-xs text-white/75">{activeSpotlight.fabric}</p>
-
-                <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3.5">
-                  <span className="text-sm font-semibold text-gold-light">
-                    {activeSpotlight.price}
-                  </span>
-                  {activeSpotlight.id === 'portals' ? (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handlePreviewPortal('customer')}
-                        className="rounded-lg border border-gold/40 px-2.5 py-1 text-xs font-medium text-gold-light hover:bg-gold/15"
-                      >
-                        Customer
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handlePreviewPortal('admin')}
-                        className="rounded-lg border border-white/25 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/10"
-                      >
-                        Admin
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        document.getElementById('estimator')?.scrollIntoView({ behavior: 'smooth' })
-                      }
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-gold-light hover:underline"
-                    >
-                      Customise Look <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Direct Portal Access Pills */}
-              <div className="mt-4 flex items-center justify-between gap-2 text-xs text-white/70">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-gold-light" />
-                  Phase 1 Portal Preview:
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handlePreviewPortal('customer')}
-                    className="underline decoration-gold/50 hover:text-gold-light"
-                  >
-                    Customer
-                  </button>
-                  <span>•</span>
-                  <button
-                    type="button"
-                    onClick={() => handlePreviewPortal('admin')}
-                    className="underline decoration-gold/50 hover:text-gold-light"
-                  >
-                    Admin
-                  </button>
-                </div>
-              </div>
+                Customer Portal
+              </button>
+              <span className="text-white/30">|</span>
+              <button
+                type="button"
+                onClick={() => handlePreviewPortal('admin')}
+                className="font-semibold text-white hover:text-gold-light hover:underline"
+              >
+                Tailor Admin
+              </button>
             </div>
           </div>
         </div>
 
         {/* 2. VALUE STRIP SCROLLER */}
-        <div className="relative overflow-hidden border-t border-white/10 bg-navy-800/85">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-navy-800 to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-navy-800 to-transparent" />
+        <div className="relative overflow-hidden border-t border-gold/15 bg-navy-800/90 backdrop-blur-sm">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-14 bg-gradient-to-r from-navy-800 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-14 bg-gradient-to-l from-navy-800 to-transparent" />
           <div className="animate-shape-marquee">
             {[0, 1].map((loopIndex) => (
               <div key={loopIndex} className="flex shrink-0">
@@ -553,21 +484,19 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 3. MADE FOR EVERY OCCASION (Interactive Filterable Categories) */}
+      {/* 3. MADE FOR EVERY OCCASION (Editorial Photo Cards) */}
       <section id="collections" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="flex flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
           <div>
             <Eyebrow>Explore Our Work</Eyebrow>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-5xl">
               Made for Every Occasion
             </h2>
             <p className="mt-2 max-w-xl text-sm text-navy/70">
-              From everyday shirts and kurtis to ceremonial suits, sherwanis, sarees, and lehengas —
-              filter by wardrobe below.
+              From everyday essentials to wedding couture, discover the silhouette tailored for you.
             </p>
           </div>
 
-          {/* Interactive Audience Toggle */}
           <div className="inline-flex rounded-full border border-sand bg-white p-1 shadow-sm">
             {[
               ['All', 'All Collections'],
@@ -590,139 +519,142 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {filteredCategories.map((cat) => (
-            <Card
+            <button
               key={cat.id}
-              className="group flex flex-col justify-between transition duration-200 hover:-translate-y-1 hover:border-gold"
+              type="button"
+              onClick={() => handleCategoryClick(cat.filterMatch)}
+              className="group relative h-80 overflow-hidden rounded-2xl border border-sand bg-navy text-left shadow-card transition duration-300 hover:-translate-y-1.5 hover:shadow-elevated"
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-block rounded-full bg-cream-card px-2.5 py-0.5 text-[11px] font-semibold text-bronze">
-                    {cat.audience}
-                  </span>
-                  <Scissors className="h-4 w-4 text-sand transition group-hover:text-bronze" />
-                </div>
-                <h3 className="mt-3 font-serif text-2xl font-semibold text-navy group-hover:text-bronze">
-                  {cat.name}
-                </h3>
-              </div>
-
-              <div className="mt-6 flex items-center justify-between border-t border-sand/60 pt-3.5 text-xs">
-                <span className="font-medium text-navy/65">
+              <img
+                src={cat.image}
+                alt={cat.name}
+                className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(0,19,30,0.12) 0%, rgba(0,19,30,0.45) 55%, rgba(0,19,30,0.92) 100%)',
+                }}
+              />
+              <div className="relative flex h-full flex-col justify-between p-5 text-white">
+                <span className="w-fit rounded-full border border-white/25 bg-navy/60 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm">
                   From ₹{cat.startingPrice.toLocaleString('en-IN')}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleCategoryInspect(cat.name)}
-                  className="inline-flex items-center gap-1 font-semibold text-bronze hover:underline"
-                >
-                  View Designs <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <h3 className="font-serif text-2xl font-semibold text-white">{cat.name}</h3>
+                    <p className="mt-0.5 text-xs text-white/75">{cat.tagline}</p>
+                  </div>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/10 text-white transition group-hover:border-gold-light group-hover:bg-gold-light group-hover:text-navy">
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
+                </div>
               </div>
-            </Card>
+            </button>
           ))}
         </div>
       </section>
 
-      {/* 4. THE DIFFERENCE IS IN THE DETAILS (Interactive Craftsmanship Stepper) */}
-      <section id="about" className="bg-navy py-16 text-white lg:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-start gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <Eyebrow light>A Little About Us</Eyebrow>
-              <h2 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
-                The Difference is <span className="italic text-gold-light">in the Details.</span>
-              </h2>
-              <p className="mt-4 text-sm leading-relaxed text-white/75">
-                Great clothing begins with understanding the person who wears it. Select any step
-                in our bespoke workflow to see how SHAPE turns measurements and cloth into your
-                signature fit.
-              </p>
+      {/* 4. THE DIFFERENCE IS IN THE DETAILS (Macro Craft Photo + Interactive Stepper) */}
+      <section id="about" className="relative overflow-hidden bg-navy text-white">
+        <div className="mx-auto grid max-w-7xl items-stretch lg:grid-cols-12">
+          {/* Left Studio Craft Photo */}
+          <div className="relative min-h-[320px] lg:col-span-5 lg:min-h-[540px]">
+            <img
+              src={craftDetailsImg}
+              alt="Master tailor stitching wool fabric in the SHAPE atelier"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(0,19,30,0.15) 0%, rgba(0,19,30,0.55) 75%, #00131E 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0 lg:hidden"
+              style={{
+                background:
+                  'linear-gradient(180deg, transparent 50%, #00131E 100%)',
+              }}
+            />
+          </div>
 
-              <div className="mt-7 space-y-2.5">
-                {PROCESS_STEPS.map((item, idx) => (
-                  <button
-                    key={item.step}
-                    type="button"
-                    onClick={() => setActiveProcessStep(idx)}
-                    className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition ${
-                      activeProcessStep === idx
-                        ? 'border-gold bg-gold/15 text-gold-light'
-                        : 'border-white/10 bg-white/[0.03] text-white/80 hover:border-white/25'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-serif text-lg font-semibold">{item.step}</span>
-                      <span className="text-sm font-medium">{item.title}</span>
-                    </div>
-                    <ChevronRight
-                      className={`h-4 w-4 transition ${
-                        activeProcessStep === idx ? 'translate-x-0.5 text-gold-light' : 'text-white/40'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
+          {/* Right Bespoke Story & Stepper */}
+          <div className="relative px-4 py-14 sm:px-6 lg:col-span-7 lg:px-12 lg:py-18">
+            <Eyebrow light>A Little About Us</Eyebrow>
+            <h2 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
+              The Difference is <span className="italic text-gold-light">in the Details.</span>
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75">
+              Great clothing begins with understanding the person who wears it. Select any step
+              below to explore how we turn cloth and measurements into your signature fit.
+            </p>
+
+            {/* Step Pills */}
+            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {PROCESS_STEPS.map((item, idx) => (
+                <button
+                  key={item.step}
+                  type="button"
+                  onClick={() => setActiveProcessStep(idx)}
+                  className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                    activeProcessStep === idx
+                      ? 'border-gold bg-gold/15 text-gold-light'
+                      : 'border-white/15 bg-white/[0.03] text-white/75 hover:border-white/30'
+                  }`}
+                >
+                  <span className="block font-serif text-lg font-semibold">{item.step}</span>
+                  <span className="mt-0.5 block truncate text-[11px] font-medium">{item.title}</span>
+                </button>
+              ))}
             </div>
 
-            <div className="lg:col-span-7">
-              <div className="rounded-2xl border border-gold/25 bg-navy-800 p-6 shadow-elevated sm:p-8">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
-                  <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-xs font-semibold text-gold-light">
-                    Step {activeProcess.step}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-xs text-white/65">
-                    <Clock className="h-3.5 w-3.5 text-gold-light" />
-                    {activeProcess.duration}
-                  </span>
-                </div>
-
-                <h3 className="mt-5 font-serif text-3xl font-semibold text-white">
+            {/* Active Step Detail Card */}
+            <div className="mt-5 rounded-2xl border border-gold/25 bg-navy-800/90 p-6 shadow-elevated">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-serif text-2xl font-semibold text-white">
                   {activeProcess.title}
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-white/75">{activeProcess.summary}</p>
-
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  {activeProcess.highlights.map((point) => (
-                    <div
-                      key={point}
-                      className="rounded-xl border border-white/10 bg-navy/70 p-3.5 text-xs leading-relaxed text-white/85"
-                    >
-                      <Check className="mb-2 h-4 w-4 text-gold-light" />
-                      {point}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
-                  <span className="text-xs text-white/60">
-                    Want to manage your own measurements right now?
-                  </span>
-                  <Button variant="gold" size="sm" onClick={() => handlePreviewPortal('customer')}>
-                    Open Customer Dashboard <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold-light">
+                  <Clock className="h-3 w-3" /> {activeProcess.duration}
+                </span>
+              </div>
+              <p className="mt-2.5 text-sm leading-relaxed text-white/75">{activeProcess.summary}</p>
+              <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                {activeProcess.highlights.map((h) => (
+                  <div
+                    key={h}
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-navy/70 px-3 py-2 text-xs text-white/85"
+                  >
+                    <Check className="h-3.5 w-3.5 shrink-0 text-gold-light" />
+                    <span>{h}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 5. THE DESIGN GALLERY (Filterable Horizontal Carousel + Save + Quick View) */}
+      {/* 5. THE DESIGN GALLERY (Photo Carousel) */}
       <section id="gallery" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="text-center">
           <Eyebrow>Find Your Inspiration</Eyebrow>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-5xl">
             The Design Gallery
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-navy/70">
-            Browse looks, save your favourites ({favourites.length} saved), scroll horizontally, or
-            inspect fabric & stitching specs.
+            Browse curated looks, save favourites ({favourites.length} saved), or inspect fabric and
+            stitching details.
           </p>
         </div>
 
-        {/* Filter Pills + Carousel Controls */}
         <div className="mt-8 flex flex-col items-center justify-between gap-4 lg:flex-row">
           <div className="flex flex-wrap justify-center gap-2">
             {GALLERY_FILTERS.map((filter) => (
@@ -761,7 +693,6 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Horizontal Scrollable Carousel */}
         <div
           ref={galleryScrollRef}
           className="no-scrollbar mt-7 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4"
@@ -771,28 +702,40 @@ export function HomePage() {
             return (
               <div
                 key={item.id}
-                className="w-[290px] shrink-0 snap-start overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition hover:-translate-y-1 sm:w-[320px]"
+                className="group w-[290px] shrink-0 snap-start overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition hover:-translate-y-1 sm:w-[320px]"
               >
-                <div className={`relative h-48 bg-gradient-to-br ${item.swatch} p-4 text-white`}>
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full border border-white/20 bg-navy/50 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm">
+                <div className="relative h-56 overflow-hidden bg-navy">
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(0,19,30,0.20) 0%, rgba(0,19,30,0.15) 45%, rgba(0,19,30,0.88) 100%)',
+                    }}
+                  />
+                  <div className="absolute left-4 right-4 top-4 flex items-center justify-between">
+                    <span className="rounded-full border border-white/25 bg-navy/60 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
                       {item.audience}
                     </span>
                     <button
                       type="button"
-                      onClick={() => toggleFavourite(item.id)}
+                      onClick={() => handleToggleFav(item.id)}
                       aria-label={isSaved ? 'Remove from favourites' : 'Save to favourites'}
                       className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${
                         isSaved
                           ? 'border-gold-light bg-gold-light text-navy'
-                          : 'border-white/25 bg-navy/40 text-white hover:border-gold-light'
+                          : 'border-white/30 bg-navy/50 text-white hover:border-gold-light'
                       }`}
                     >
                       <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
                     </button>
                   </div>
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <p className="text-[11px] uppercase tracking-widest text-gold-light">
+                  <div className="absolute bottom-4 left-4 right-4 text-white">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gold-light">
                       {item.category}
                     </p>
                     <h3 className="mt-0.5 font-serif text-xl font-semibold leading-snug">
@@ -807,7 +750,7 @@ export function HomePage() {
                     <span className="font-semibold text-bronze">{item.days}</span>
                   </div>
                   <div className="flex items-center justify-between border-t border-sand/60 pt-3">
-                    <span className="text-sm font-semibold text-navy">
+                    <span className="font-serif text-xl font-semibold text-navy">
                       ₹{item.price.toLocaleString('en-IN')}
                     </span>
                     <button
@@ -832,16 +775,15 @@ export function HomePage() {
             <div className="space-y-6 lg:col-span-7">
               <div>
                 <Eyebrow>Interactive Bespoke Builder</Eyebrow>
-                <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
+                <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-5xl">
                   Curate Your Look &amp; Estimate
                 </h2>
                 <p className="mt-2 text-sm text-navy/70">
-                  Combine a garment silhouette, fabric swatch, and fit preference to preview
-                  pricing and studio turnaround time.
+                  Pair any garment silhouette with our cloth library and fit profile for an instant
+                  studio estimate.
                 </p>
               </div>
 
-              {/* Garment Picker */}
               <div>
                 <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-navy/65">
                   1. Select Garment
@@ -864,7 +806,6 @@ export function HomePage() {
                 </div>
               </div>
 
-              {/* Fabric Swatch Picker */}
               <div>
                 <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-navy/65">
                   2. Choose Fabric Swatch
@@ -878,7 +819,7 @@ export function HomePage() {
                       className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition ${
                         selectedFabricId === fabric.id
                           ? 'border-gold bg-white ring-2 ring-gold/40'
-                          : 'border-sand bg-white/70 hover:border-bronze'
+                          : 'border-sand bg-white/75 hover:border-bronze'
                       }`}
                     >
                       <span
@@ -891,7 +832,6 @@ export function HomePage() {
                 </div>
               </div>
 
-              {/* Fit Preference */}
               <div>
                 <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-navy/65">
                   3. Select Fit Preference
@@ -913,7 +853,6 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Live Summary Card */}
             <div className="lg:col-span-5">
               <Card className="border-gold/50 bg-white p-6 sm:p-8">
                 <div className="flex items-center justify-between border-b border-sand/70 pb-4">
@@ -958,14 +897,11 @@ export function HomePage() {
                   <Button
                     variant="primary"
                     className="flex-1"
-                    onClick={() => navigate('/register')}
+                    onClick={() => navigate(bookingTarget)}
                   >
                     Start Custom Order <ArrowRight className="h-4 w-4" />
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => navigate('/fabrics')}
-                  >
+                  <Button variant="outline" onClick={() => navigate('/fabrics')}>
                     Explore Fabrics
                   </Button>
                 </div>
@@ -975,7 +911,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 7. APPOINTMENT CTA BANNER */}
+      {/* 7. APPOINTMENT CTA RIBBON */}
       <section id="appointment-cta" className="bg-navy py-14 text-white">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 px-4 sm:px-6 lg:flex-row lg:items-center lg:px-8">
           <div className="max-w-2xl">
@@ -983,8 +919,8 @@ export function HomePage() {
               <span className="text-gold-light">Good Style</span> Starts with a Conversation.
             </h2>
             <p className="mt-2 text-sm text-white/75">
-              Choose your visit type and tell us what you have in mind — we&apos;ll help select the
-              silhouette, fabric, and fit that work for you.
+              Tell us what you have in mind. We&apos;ll help you choose the design, fabric, and fit
+              that work for you.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {CONSULTATION_TYPES.map((type) => (
@@ -1005,11 +941,7 @@ export function HomePage() {
           </div>
 
           <div className="shrink-0">
-            <Button
-              variant="gold"
-              size="lg"
-              onClick={() => navigate('/register')}
-            >
+            <Button variant="gold" size="lg" onClick={() => navigate(bookingTarget)}>
               <Calendar className="h-4 w-4" />
               Schedule: {selectedConsultType}
             </Button>
@@ -1017,12 +949,12 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 8. TESTIMONIALS & BESPOKE FAQ */}
+      {/* 8. KIND WORDS (Testimonials) & FAQ */}
       <section id="reviews" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="flex flex-col items-center justify-between gap-4 text-center md:flex-row md:text-left">
           <div>
             <Eyebrow>Kind Words</Eyebrow>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-5xl">
               Made with Care. Loved by You.
             </h2>
           </div>
@@ -1045,26 +977,29 @@ export function HomePage() {
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {filteredTestimonials.slice(0, 3).map((review) => (
-            <Card key={review.name} soft className="flex flex-col justify-between bg-white">
+            <Card key={review.name} className="relative flex flex-col justify-between bg-cream-light/70">
               <div>
-                <div className="flex items-center gap-1 text-gold">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-4 w-4 fill-current" />
-                  ))}
-                </div>
-                <p className="mt-4 font-serif text-lg italic leading-relaxed text-navy">
-                  &ldquo;{review.quote}&rdquo;
+                <span className="font-serif text-5xl leading-none text-gold-soft/70" aria-hidden="true">
+                  &ldquo;
+                </span>
+                <p className="mt-1 font-serif text-lg italic leading-relaxed text-navy">
+                  {review.quote}
                 </p>
               </div>
               <div className="mt-5 border-t border-sand/60 pt-3">
-                <p className="text-sm font-semibold text-navy">— {review.name}</p>
+                <div className="flex items-center gap-1 text-gold">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                  ))}
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-navy">— {review.name}</p>
                 <p className="text-xs text-bronze">{review.garment}</p>
               </div>
             </Card>
           ))}
         </div>
 
-        {/* Studio FAQ Accordion */}
+        {/* Studio FAQ */}
         <div className="mt-16 grid gap-8 border-t border-sand/80 pt-14 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <Eyebrow>Studio Guide</Eyebrow>
@@ -1072,7 +1007,7 @@ export function HomePage() {
               Frequently Asked Questions
             </h3>
             <p className="mt-2 text-sm text-navy/70">
-              Quick answers on measurements, production tracking, and complimentary alterations.
+              Quick answers on measurements, order milestones, and trial fitting adjustments.
             </p>
           </div>
           <div className="space-y-3 lg:col-span-7">
@@ -1119,21 +1054,35 @@ export function HomePage() {
 
       {/* Design Quick-View Modal */}
       {quickViewDesign ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-gold/30 bg-cream-light shadow-elevated">
-            <div className={`relative bg-gradient-to-br ${quickViewDesign.swatch} p-6 text-white`}>
+            <div className="relative h-56 bg-navy text-white">
+              <img
+                src={quickViewDesign.image}
+                alt={quickViewDesign.title}
+                className="h-full w-full object-cover opacity-80"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(0,19,30,0.2) 0%, rgba(0,19,30,0.9) 100%)',
+                }}
+              />
               <button
                 type="button"
                 onClick={() => setQuickViewDesign(null)}
                 aria-label="Close modal"
-                className="absolute right-4 top-4 rounded-full bg-navy/50 p-1.5 text-white hover:bg-navy"
+                className="absolute right-4 top-4 rounded-full bg-navy/60 p-1.5 text-white hover:bg-navy"
               >
                 <X className="h-4 w-4" />
               </button>
-              <p className="text-xs font-semibold uppercase tracking-widest text-gold-light">
-                {quickViewDesign.category} • {quickViewDesign.audience}
-              </p>
-              <h3 className="mt-1 font-serif text-3xl font-semibold">{quickViewDesign.title}</h3>
+              <div className="absolute bottom-5 left-6 right-6">
+                <p className="text-xs font-semibold uppercase tracking-widest text-gold-light">
+                  {quickViewDesign.category} • {quickViewDesign.audience}
+                </p>
+                <h3 className="mt-1 font-serif text-3xl font-semibold">{quickViewDesign.title}</h3>
+              </div>
             </div>
             <div className="space-y-4 p-6">
               <p className="text-sm leading-relaxed text-navy/80">{quickViewDesign.details}</p>
@@ -1160,7 +1109,7 @@ export function HomePage() {
                     size="sm"
                     onClick={() => {
                       setQuickViewDesign(null);
-                      navigate('/register');
+                      navigate(bookingTarget);
                     }}
                   >
                     Order This Style
