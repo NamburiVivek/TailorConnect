@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -23,6 +23,7 @@ import {
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
+import { getAdminCustomers, getAdminOrders, getAdminProducts } from '../services/adminService';
 
 const ADMIN_SIDEBAR = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
@@ -47,6 +48,21 @@ export function AdminLayout() {
   const [searchFocused, setSearchFocused] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+
+  const globalHits = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const orders = getAdminOrders()
+      .filter((o) => o.id.toLowerCase().includes(q) || o.garment.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q))
+      .map((o) => ({ id: o.id, title: `#${o.id} — ${o.garment}`, tag: 'Order', to: '/admin/orders' }));
+    const customers = getAdminCustomers()
+      .filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q))
+      .map((c) => ({ id: c.id, title: c.name, tag: 'Customer', to: '/admin/customers' }));
+    const products = getAdminProducts()
+      .filter((p) => p.title.toLowerCase().includes(q))
+      .map((p) => ({ id: p.id, title: p.title, tag: 'Design', to: '/admin/products' }));
+    return [...orders, ...customers, ...products].slice(0, 6);
+  }, [searchQuery]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -130,6 +146,31 @@ export function AdminLayout() {
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-white/60">
               Ctrl+K
             </kbd>
+
+            {searchQuery.trim() && searchFocused ? (
+              <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-2xl border border-gold/25 bg-navy-800 p-2 text-xs shadow-elevated">
+                {globalHits.length === 0 ? (
+                  <p className="px-3 py-2 text-white/60">No matching orders, customers, or designs.</p>
+                ) : (
+                  globalHits.map((hit) => (
+                    <button
+                      key={`${hit.tag}-${hit.id}`}
+                      type="button"
+                      onMouseDown={() => {
+                        setSearchQuery('');
+                        navigate(hit.to);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-white/10"
+                    >
+                      <span className="font-medium text-white">{hit.title}</span>
+                      <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-light">
+                        {hit.tag}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-2">
