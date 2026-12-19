@@ -2,11 +2,28 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { CustomerLayout } from '../layouts/CustomerLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
-import { AdminDashboardPage, AdminModuleShell } from '../pages/admin/AdminPortalShells';
+import { AdminAppointmentsPage } from '../pages/admin/AdminAppointmentsPage';
+import { AdminFabricsPage, AdminProductsPage } from '../pages/admin/AdminCatalogPages';
+import { AdminCustomersPage } from '../pages/admin/AdminCustomersPage';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { AdminInventoryPage } from '../pages/admin/AdminInventoryPage';
+import { AdminOrdersPage } from '../pages/admin/AdminOrdersPage';
+import {
+  AdminNotificationsPage,
+  AdminPaymentsPage,
+  AdminReviewsPage,
+} from '../pages/admin/AdminPaymentsAndReviewsPages';
+import { AdminProductionPage } from '../pages/admin/AdminProductionPage';
+import { AdminQuotationsPage } from '../pages/admin/AdminQuotationsPage';
+import {
+  AdminReportsPage,
+  AdminSettingsPage,
+} from '../pages/admin/AdminReportsAndSettingsPages';
 import {
   CustomerAppointmentsPage,
   CustomerBookAppointmentPage,
 } from '../pages/customer/AppointmentsPages';
+import { CreateCustomOrderPage } from '../pages/customer/CreateCustomOrderPage';
 import { CustomerDashboardPage } from '../pages/customer/CustomerDashboardPage';
 import { CustomerFavouritesPage } from '../pages/customer/FavouriteDesignsPage';
 import { CustomerMeasurementsPage } from '../pages/customer/MeasurementsPage';
@@ -27,11 +44,11 @@ import {
   CustomerSettingsPage,
 } from '../pages/customer/SettingsPages';
 import { AdminLoginPage, LoginPage, RegisterPage } from '../pages/public/AuthPages';
-import { DesignSystemPage } from '../pages/public/DesignSystemPage';
-import { HomePage } from '../pages/public/HomePage';
 import { CollectionsPage } from '../pages/public/CollectionsPage';
 import { DesignGalleryPage } from '../pages/public/DesignGalleryPage';
+import { DesignSystemPage } from '../pages/public/DesignSystemPage';
 import { FabricsPage } from '../pages/public/FabricsPage';
+import { HomePage } from '../pages/public/HomePage';
 import { ServicesPage } from '../pages/public/ServicesPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
@@ -56,6 +73,7 @@ export function AppRoutes() {
           <Route index element={<CustomerDashboardPage />} />
           <Route path="measurements" element={<CustomerMeasurementsPage />} />
           <Route path="orders" element={<CustomerOrdersPage />} />
+          <Route path="orders/new" element={<CreateCustomOrderPage />} />
           <Route path="orders/:orderId" element={<CustomerOrderDetailsPage />} />
           <Route path="appointments" element={<CustomerAppointmentsPage />} />
           <Route path="appointments/book" element={<CustomerBookAppointmentPage />} />
@@ -79,201 +97,19 @@ export function AppRoutes() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboardPage />} />
-          <Route
-            path="orders"
-            element={
-              <AdminModuleShell
-                title="Order Management"
-                description="Manage customer and walk-in orders, production stage transitions, measurements, and invoices."
-                phaseLabel="Phase 7"
-                plannedItems={[
-                  'Status Tabs (All, Pending, In Production, QC, Completed, Cancelled)',
-                  'Detail Drawer: Overview, Measurements, Production, Payment',
-                  'Walk-In / Manual Order Creation & CSV Export',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="production"
-            element={
-              <AdminModuleShell
-                title="Production Management"
-                description="Kanban workflow across Cutting, Stitching, Finishing, Quality Check, and Completed with QC checklist."
-                phaseLabel="Phase 9"
-                plannedItems={[
-                  'Kanban, List & Timeline Views',
-                  'Quality Check Pass/Fail Checklist',
-                  'Overdue Deadlines & Internal Tailor Notes',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="appointments"
-            element={
-              <AdminModuleShell
-                title="Appointment Management"
-                description="Studio calendar, slot capacity, holiday blocks, double-booking prevention, and confirmations."
-                phaseLabel="Phase 8"
-                plannedItems={[
-                  'Day / Week / Month Calendar & Pending Queue',
-                  'Confirm, Reschedule, Complete & No-Show Actions',
-                  'Working Hours & Slot Rules',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="customers"
-            element={
-              <AdminModuleShell
-                title="Customer Management"
-                description="Customer directory with measurement history, orders, appointments, payments, and private notes."
-                phaseLabel="Phase 5 & Phase 7"
-                plannedItems={[
-                  'Directory Search, Segments & Export',
-                  '6-Tab Customer Profile View',
-                  'Safe Deactivate / Reactivate (No Hard Delete)',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="products"
-            element={
-              <AdminModuleShell
-                title="Products & Designs"
-                description="Manage Men's & Women's garment catalog, sizes, fabric links, and neckline/sleeve/embroidery options."
-                phaseLabel="Phase 6"
-                plannedItems={[
-                  '12+ Men’s & Women’s Garment Categories',
-                  'Customisation Options Builder',
-                  'Fabric Linking & Draft/Active Publishing',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="fabrics"
-            element={
-              <AdminModuleShell
-                title="Fabric Management"
-                description="Maintain fabric records, swatches, pricing, colours, and stock availability."
-                phaseLabel="Phase 6"
-                plannedItems={[
-                  'Fabric Swatches & Material Metadata',
-                  'Per-Meter Pricing & Stock Status',
-                  'Garment Compatibility Mapping',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="inventory"
-            element={
-              <AdminModuleShell
-                title="Inventory Management"
-                description="Track fabrics, accessories, trims, packaging, and tools with Stock In/Out, adjustments, and valuation."
-                phaseLabel="Phase 9"
-                plannedItems={[
-                  'Stock In (Supplier & Invoice), Stock Out (Order Linked)',
-                  'Low-Stock & Reorder Level Alerts',
-                  'Material Usage & Valuation Reports',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="quotations"
-            element={
-              <AdminModuleShell
-                title="Quotations"
-                description="Review quotation requests, build itemised pricing, send quotes, and track acceptance before payment."
-                phaseLabel="Phase 7 & Phase 10"
-                plannedItems={[
-                  'Itemised Cost Builder (Stitching, Fabric, Embroidery, Alterations)',
-                  'Sent / Accepted / Rejected / Expired Lifecycle',
-                  'PDF Export & Payment Lock Until Accepted',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="payments"
-            element={
-              <AdminModuleShell
-                title="Payments (Admin)"
-                description="Monitor received payments, advances, cash entries, refunds, and downloadable receipts."
-                phaseLabel="Phase 10"
-                plannedItems={[
-                  'Record Offline / Cash Payments',
-                  'Refund Processing & Receipt Resend',
-                  'Payment Ledger Export',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="reviews"
-            element={
-              <AdminModuleShell
-                title="Reviews Moderation"
-                description="Publish, hide, reply to, and feature verified customer reviews on the public homepage."
-                phaseLabel="Phase 11"
-                plannedItems={[
-                  'Published / Pending / Hidden Moderation Tabs',
-                  'Customer Photo Review Inspection',
-                  'Homepage Feature Toggle',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="notifications"
-            element={
-              <AdminModuleShell
-                title="Notifications Center"
-                description="Send and schedule Email, WhatsApp, and In-App notifications using studio templates."
-                phaseLabel="Phase 11"
-                plannedItems={[
-                  'Scheduled & Template Campaigns',
-                  'Order, Fitting & Payment Triggers',
-                  'Delivery Tracking & Duplicate Guard',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="reports"
-            element={
-              <AdminModuleShell
-                title="Reports & Analytics"
-                description="Revenue trends, product performance, customer retention, and inventory exports (PDF / Excel)."
-                phaseLabel="Phase 12"
-                plannedItems={[
-                  'Recharts Revenue & Collection Trends',
-                  'Category & Product Performance',
-                  'PDF / Excel Report Exports',
-                ]}
-              />
-            }
-          />
-          <Route
-            path="settings"
-            element={
-              <AdminModuleShell
-                title="Shop Settings"
-                description="Configure SHAPE studio profile, working hours, policies, Razorpay/Firebase/Resend integrations, and website toggles."
-                phaseLabel="Phase 5 & Phase 12"
-                plannedItems={[
-                  'Studio Branding, Hours & Policies',
-                  'Razorpay, Resend & WhatsApp Integrations',
-                  'Website Visibility Toggles & Backups',
-                ]}
-              />
-            }
-          />
+          <Route path="orders" element={<AdminOrdersPage />} />
+          <Route path="production" element={<AdminProductionPage />} />
+          <Route path="appointments" element={<AdminAppointmentsPage />} />
+          <Route path="customers" element={<AdminCustomersPage />} />
+          <Route path="products" element={<AdminProductsPage />} />
+          <Route path="fabrics" element={<AdminFabricsPage />} />
+          <Route path="inventory" element={<AdminInventoryPage />} />
+          <Route path="quotations" element={<AdminQuotationsPage />} />
+          <Route path="payments" element={<AdminPaymentsPage />} />
+          <Route path="reviews" element={<AdminReviewsPage />} />
+          <Route path="notifications" element={<AdminNotificationsPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
       </Route>
 
