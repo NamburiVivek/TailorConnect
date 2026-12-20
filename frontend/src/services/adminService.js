@@ -153,6 +153,24 @@ export function saveShopSettings(settings) {
   return writeStore(KEYS.settings, settings);
 }
 
+export const DEFAULT_APPOINTMENT_AVAILABILITY = {
+  workingDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  startTime: '10:30 AM',
+  endTime: '08:00 PM',
+  slotDurationMins: 30,
+  breakWindow: '01:30 PM – 02:30 PM',
+  maxPerSlot: 2,
+  holidays: ['2026-12-25', '2027-01-01'],
+};
+
+export function getAppointmentAvailability() {
+  return readStore('shape_admin_availability', DEFAULT_APPOINTMENT_AVAILABILITY);
+}
+
+export function saveAppointmentAvailability(data) {
+  return writeStore('shape_admin_availability', data);
+}
+
 export function exportCsvRows(filename, headers, rows) {
   const csv = [
     headers.join(','),
