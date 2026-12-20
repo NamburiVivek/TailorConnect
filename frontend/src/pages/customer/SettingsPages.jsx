@@ -55,6 +55,33 @@ export function CustomerSettingsPage() {
   });
 
   const [twoFA, setTwoFA] = useState(false);
+  const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
+  const [pwError, setPwError] = useState('');
+
+  const LOGIN_ACTIVITY = [
+    { device: 'Chrome on Windows • Bengaluru', time: 'Active now', current: true },
+    { device: 'Safari on iPhone • Bengaluru', time: '16 Dec 2026 • 07:42 PM', current: false },
+    { device: 'Chrome on MacBook • Bengaluru', time: '11 Dec 2026 • 11:15 AM', current: false },
+  ];
+
+  const handlePasswordChange = (e) => {
+    e.preventDefault();
+    if (!pwForm.current) {
+      setPwError('Enter your current password.');
+      return;
+    }
+    if (pwForm.next.length < 6) {
+      setPwError('New password must be at least 6 characters.');
+      return;
+    }
+    if (pwForm.next !== pwForm.confirm) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+    setPwError('');
+    setPwForm({ current: '', next: '', confirm: '' });
+    flashSaved('Account password updated.');
+  };
 
   const flashSaved = (msg) => {
     setSavedNotice(msg);
@@ -345,31 +372,89 @@ export function CustomerSettingsPage() {
                 {twoFA ? 'Enabled' : 'Enable'}
               </button>
             </div>
+
+            <form onSubmit={handlePasswordChange} className="space-y-3 border-t border-sand/60 pt-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-bronze">
+                Change Password
+              </p>
+              {pwError ? (
+                <p className="rounded-xl bg-status-cancelled px-3 py-2 text-xs text-status-cancelled-text">
+                  {pwError}
+                </p>
+              ) : null}
+              <Input
+                label="Current Password"
+                type="password"
+                value={pwForm.current}
+                onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
+                placeholder="••••••••"
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label="New Password"
+                  type="password"
+                  value={pwForm.next}
+                  onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
+                  placeholder="Min 6 chars"
+                />
+                <Input
+                  label="Confirm New Password"
+                  type="password"
+                  value={pwForm.confirm}
+                  onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })}
+                  placeholder="Repeat password"
+                />
+              </div>
+              <Button type="submit" variant="primary" size="sm">
+                Update Password
+              </Button>
+            </form>
           </Card>
 
-          <Card className="space-y-4">
-            <h2 className="font-serif text-2xl font-semibold text-navy">Privacy &amp; Data</h2>
-            <p className="text-xs leading-relaxed text-navy/70">
-              Export your measurement history, order receipts, and saved designs, or submit an
-              account deletion request.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => flashSaved('Data export prepared for download.')}
-              >
-                Download My Data
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => flashSaved('Deletion request workflow available after Firebase Auth.')}
-              >
-                Request Account Deletion
-              </Button>
-            </div>
-          </Card>
+          <div className="space-y-6">
+            <Card className="space-y-3">
+              <h2 className="font-serif text-2xl font-semibold text-navy">Recent Login Activity</h2>
+              <div className="divide-y divide-sand/60 text-xs">
+                {LOGIN_ACTIVITY.map((item) => (
+                  <div key={item.device} className="flex items-center justify-between py-2.5">
+                    <div>
+                      <p className="font-semibold text-navy">{item.device}</p>
+                      <p className="text-navy/60">{item.time}</p>
+                    </div>
+                    {item.current ? (
+                      <span className="rounded-full bg-status-completed px-2.5 py-0.5 text-[10px] font-semibold text-status-completed-text">
+                        Current
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="space-y-4">
+              <h2 className="font-serif text-2xl font-semibold text-navy">Privacy &amp; Data</h2>
+              <p className="text-xs leading-relaxed text-navy/70">
+                Export your measurement history, order receipts, and saved designs, or submit an
+                account deletion request.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => flashSaved('Data export prepared for download.')}
+                >
+                  Download My Data
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => flashSaved('Deletion request workflow available after Firebase Auth.')}
+                >
+                  Request Account Deletion
+                </Button>
+              </div>
+            </Card>
+          </div>
         </div>
       ) : null}
 
