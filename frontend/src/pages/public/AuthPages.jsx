@@ -142,6 +142,11 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [resetMode, setResetMode] = useState(null); // null | 'forgot' | 'reset' | 'done'
+  const [resetEmail, setResetEmail] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmNewPass, setConfirmNewPass] = useState('');
+  const [resetErr, setResetErr] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -154,6 +159,30 @@ export function LoginPage() {
         : undefined
     );
     navigate('/account');
+  };
+
+  const handleForgotSubmit = (e) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) {
+      setResetErr('Please enter your registered email address.');
+      return;
+    }
+    setResetErr('');
+    setResetMode('reset');
+  };
+
+  const handleResetSubmit = (e) => {
+    e.preventDefault();
+    if (newPass.length < 6) {
+      setResetErr('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPass !== confirmNewPass) {
+      setResetErr('Passwords do not match.');
+      return;
+    }
+    setResetErr('');
+    setResetMode('done');
   };
 
   return (
@@ -225,6 +254,20 @@ export function LoginPage() {
                 </div>
               </label>
 
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(email);
+                    setResetErr('');
+                    setResetMode('forgot');
+                  }}
+                  className="text-xs font-semibold text-bronze hover:underline"
+                >
+                  Forgot your password?
+                </button>
+              </div>
+
               <Button type="submit" variant="primary" className="w-full">
                 Sign In to Customer Portal
                 <ArrowRight className="h-4 w-4" />
@@ -240,6 +283,108 @@ export function LoginPage() {
           </Card>
         </div>
       </div>
+
+      {/* Customer Forgot / Reset Password Modal */}
+      {resetMode ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-gold/30 bg-cream-light p-6 text-navy shadow-elevated">
+            <div className="flex items-center justify-between border-b border-sand pb-3">
+              <h3 className="font-serif text-2xl font-semibold">
+                {resetMode === 'forgot'
+                  ? 'Reset Password'
+                  : resetMode === 'reset'
+                    ? 'Set New Password'
+                    : 'Password Updated'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResetMode(null)}
+                className="rounded-lg p-1 text-navy/60 hover:bg-cream-card"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {resetErr ? (
+              <div className="mt-3 rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3 py-2 text-xs text-status-cancelled-text">
+                {resetErr}
+              </div>
+            ) : null}
+
+            {resetMode === 'forgot' ? (
+              <form onSubmit={handleForgotSubmit} className="mt-4 space-y-4">
+                <p className="text-xs text-navy/70">
+                  Enter your account email to receive a verification link and reset your password.
+                </p>
+                <Input
+                  label="Email Address"
+                  type="email"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  placeholder="arjun@example.com"
+                  icon={Mail}
+                  required
+                />
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setResetMode(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm">
+                    Send Reset Link
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {resetMode === 'reset' ? (
+              <form onSubmit={handleResetSubmit} className="mt-4 space-y-4">
+                <p className="text-xs text-navy/70">
+                  Verified reset request for <strong>{resetEmail}</strong>. Choose your new password.
+                </p>
+                <Input
+                  label="New Password"
+                  type="password"
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  placeholder="Min 6 characters"
+                  icon={Lock}
+                  required
+                />
+                <Input
+                  label="Confirm New Password"
+                  type="password"
+                  value={confirmNewPass}
+                  onChange={(e) => setConfirmNewPass(e.target.value)}
+                  placeholder="Re-enter password"
+                  icon={Lock}
+                  required
+                />
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setResetMode('forgot')}>
+                    Back
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm">
+                    Update Password
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {resetMode === 'done' ? (
+              <div className="mt-4 space-y-4 text-xs">
+                <p className="rounded-xl border border-[#9FD0B0] bg-status-completed p-3 font-medium text-status-completed-text">
+                  Password updated for {resetEmail}. You can now sign in with your new password.
+                </p>
+                <div className="flex justify-end">
+                  <Button variant="primary" size="sm" onClick={() => setResetMode(null)}>
+                    Back to Sign In
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -886,11 +1031,42 @@ export function RegisterPage() {
 export function AdminLoginPage() {
   const { loginAsAdmin } = useAuth();
   const navigate = useNavigate();
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPass, setAdminPass] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [resetView, setResetView] = useState(null); // null | 'forgot' | 'reset' | 'done'
+  const [resetEmail, setResetEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [resetError, setResetError] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    loginAsAdmin();
+    loginAsAdmin(
+      adminEmail ? { email: adminEmail } : undefined,
+      { remember: rememberMe }
+    );
     navigate('/admin/dashboard');
+  };
+
+  const handleAdminResetContinue = (e) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) {
+      setResetError('Enter your admin email address.');
+      return;
+    }
+    setResetError('');
+    setResetView('reset');
+  };
+
+  const handleAdminResetSave = (e) => {
+    e.preventDefault();
+    if (newPassword.length < 6 || newPassword !== confirmPassword) {
+      setResetError('Passwords must match and be at least 6 characters.');
+      return;
+    }
+    setResetError('');
+    setResetView('done');
   };
 
   return (
@@ -907,23 +1083,127 @@ export function AdminLoginPage() {
               Private Tailor Access
             </span>
           </div>
-          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy">Admin Portal Login</h1>
+          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy">
+            {resetView ? 'Admin Password Recovery' : 'Admin Portal Login'}
+          </h1>
           <p className="mt-1 text-xs text-navy/60">
             Admin accounts are provisioned privately in Firebase.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <Input
-              label="Admin Email"
-              type="email"
-              placeholder="admin@shape-tailoring.example"
-              icon={Mail}
-            />
-            <Input label="Password" type="password" placeholder="••••••••" icon={Lock} />
-            <Button type="submit" variant="primary" className="w-full">
-              Enter Tailor Admin Portal
-            </Button>
-          </form>
+          {!resetView ? (
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <Input
+                label="Admin Email"
+                type="email"
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                placeholder="admin@shape-tailoring.example"
+                icon={Mail}
+              />
+              <Input
+                label="Password"
+                type="password"
+                value={adminPass}
+                onChange={(e) => setAdminPass(e.target.value)}
+                placeholder="••••••••"
+                icon={Lock}
+              />
+              <div className="flex items-center justify-between text-xs">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-navy/80">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-4 w-4 rounded border-sand accent-navy"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(adminEmail);
+                    setResetError('');
+                    setResetView('forgot');
+                  }}
+                  className="font-semibold text-bronze hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+              <Button type="submit" variant="primary" className="w-full">
+                Enter Tailor Admin Portal
+              </Button>
+            </form>
+          ) : null}
+
+          {resetView === 'forgot' ? (
+            <form onSubmit={handleAdminResetContinue} className="mt-5 space-y-4">
+              {resetError ? (
+                <p className="rounded-xl bg-status-cancelled px-3 py-2 text-xs text-status-cancelled-text">
+                  {resetError}
+                </p>
+              ) : null}
+              <Input
+                label="Admin Email"
+                type="email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="admin@shape-tailoring.example"
+                icon={Mail}
+              />
+              <div className="flex justify-between gap-2">
+                <Button variant="outline" size="sm" onClick={() => setResetView(null)}>
+                  Back to Login
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Send Reset Link
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          {resetView === 'reset' ? (
+            <form onSubmit={handleAdminResetSave} className="mt-5 space-y-4">
+              {resetError ? (
+                <p className="rounded-xl bg-status-cancelled px-3 py-2 text-xs text-status-cancelled-text">
+                  {resetError}
+                </p>
+              ) : null}
+              <Input
+                label="New Password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                icon={Lock}
+              />
+              <Input
+                label="Confirm Password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                icon={Lock}
+              />
+              <div className="flex justify-between gap-2">
+                <Button variant="outline" size="sm" onClick={() => setResetView('forgot')}>
+                  Back
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Reset Password
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          {resetView === 'done' ? (
+            <div className="mt-5 space-y-4 text-xs">
+              <p className="rounded-xl border border-[#9FD0B0] bg-status-completed p-3 font-medium text-status-completed-text">
+                Admin password updated. Sign in with your new credentials.
+              </p>
+              <Button variant="primary" size="sm" className="w-full" onClick={() => setResetView(null)}>
+                Return to Admin Login
+              </Button>
+            </div>
+          ) : null}
 
           <div className="mt-5 border-t border-sand/70 pt-4 text-center text-xs">
             <Link to="/" className="font-medium text-bronze hover:underline">

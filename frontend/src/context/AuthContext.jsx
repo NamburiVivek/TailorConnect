@@ -39,33 +39,38 @@ const DEMO_USERS = {
 };
 
 /**
- * Auth Context with Phase 3 onboarding persistence (measurements & style preferences)
- * ready to be swapped for Firebase Auth + Firestore in Phase 2.
+ * Auth Context supporting session & remembered login persistence,
+ * ready to swap for Firebase Auth + Firestore in Phase 2.
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
-      const savedUser = sessionStorage.getItem(USER_STORAGE_KEY);
+      const savedUser =
+        sessionStorage.getItem(USER_STORAGE_KEY) || localStorage.getItem(USER_STORAGE_KEY);
       if (savedUser) return JSON.parse(savedUser);
-      const savedRole = sessionStorage.getItem('shape_demo_role');
+      const savedRole =
+        sessionStorage.getItem('shape_demo_role') || localStorage.getItem('shape_demo_role');
       return savedRole && DEMO_USERS[savedRole] ? DEMO_USERS[savedRole] : null;
     } catch {
       return null;
     }
   });
 
-  const persistUser = (nextUser) => {
-    if (!nextUser) {
-      sessionStorage.removeItem(USER_STORAGE_KEY);
-      sessionStorage.removeItem('shape_demo_role');
-    } else {
-      sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
-      sessionStorage.setItem('shape_demo_role', nextUser.role);
+  const persistUser = (nextUser, remember = false) => {
+    sessionStorage.removeItem(USER_STORAGE_KEY);
+    sessionStorage.removeItem('shape_demo_role');
+    localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem('shape_demo_role');
+
+    if (nextUser) {
+      const target = remember ? localStorage : sessionStorage;
+      target.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+      target.setItem('shape_demo_role', nextUser.role);
     }
     setUser(nextUser);
   };
 
-  const loginAs = (role, customProfile = {}) => {
+  const loginAs = (role, customProfile = {}, options = {}) => {
     const base = DEMO_USERS[role];
     if (!base) return;
     const nextUser = {
@@ -73,7 +78,7 @@ export function AuthProvider({ children }) {
       ...customProfile,
       role,
     };
-    persistUser(nextUser);
+    persistUser(nextUser, Boolean(options.remember));
   };
 
   const logout = () => {
@@ -86,10 +91,15 @@ export function AuthProvider({ children }) {
         user,
         role: user?.role || null,
         isAuthenticated: Boolean(user),
-        loginAsCustomer: (profile) => loginAs('customer', profile),
-        loginAsAdmin: (profile) => loginAs('admin', profile),
+        loginAsCustomer: (profile, options) => loginAs('customer', profile, options),
+        loginAsAdmin: (profile, options) => loginAs('admin', profile, options),
         updateCustomerProfile: (updates) =>
-          user ? persistUser({ ...user, ...updates }) : null,
+          user
+            ? persistUser(
+                { ...user, ...updates },
+                Boolean(localStorage.getItem(USER_STORAGE_KEY))
+              )
+            : null,
         logout,
       }}
     >
