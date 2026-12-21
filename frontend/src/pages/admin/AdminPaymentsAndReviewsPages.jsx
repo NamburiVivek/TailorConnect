@@ -141,7 +141,39 @@ export function AdminPaymentsPage() {
         ))}
       </div>
 
-      <Card padding="p-0" className="overflow-x-auto">
+      {/* Mobile Payment Cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((p) => (
+          <Card key={p.id} className="space-y-2">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="font-mono text-xs font-semibold text-navy">{p.id}</p>
+                <p className="text-xs font-semibold text-navy">{p.customerName}</p>
+                <p className="text-[11px] text-bronze">Order #{p.orderId} • {p.date}</p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                  p.status === 'Received'
+                    ? 'bg-status-completed text-status-completed-text'
+                    : p.status === 'Pending'
+                      ? 'bg-status-stitching text-status-stitching-text'
+                      : 'bg-status-cutting text-status-cutting-text'
+                }`}
+              >
+                {p.status}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-sand/60 pt-2 text-xs">
+              <span className="text-navy/70">{p.method}</span>
+              <span className="font-serif text-lg font-semibold text-navy">
+                ₹{p.amount.toLocaleString('en-IN')}
+              </span>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Card padding="p-0" className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[680px] text-left text-xs">
           <thead className="border-b border-sand bg-cream-light text-[11px] uppercase tracking-wider text-navy/65">
             <tr>
@@ -187,7 +219,7 @@ export function AdminPaymentsPage() {
 
       {recordOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
             <div className="flex items-center justify-between border-b border-sand pb-3">
               <h3 className="font-serif text-2xl font-semibold text-navy">
                 Record Studio Payment / Refund
@@ -448,10 +480,42 @@ export function AdminReviewsPage() {
   );
 }
 
+const NOTIFICATION_TEMPLATES = [
+  {
+    id: 'tpl-1',
+    type: 'Order Status Update',
+    channel: 'WhatsApp',
+    title: 'Your garment has entered Stitching stage at SHAPE Studio',
+    sampleRecipient: 'Arjun Mehta (#TS2026)',
+  },
+  {
+    id: 'tpl-2',
+    type: 'Appointment Reminder',
+    channel: 'Email',
+    title: 'Reminder: Trial Fitting tomorrow at SHAPE Atelier',
+    sampleRecipient: 'Priya Sharma (APT-409)',
+  },
+  {
+    id: 'tpl-3',
+    type: 'Ready for Collection',
+    channel: 'WhatsApp',
+    title: 'Your bespoke order passed Quality Check and is ready for pickup',
+    sampleRecipient: 'Rohan Kapoor (#TS2028)',
+  },
+  {
+    id: 'tpl-4',
+    type: 'Review Request',
+    channel: 'Email',
+    title: 'How did your SHAPE bespoke garment fit? Share your review',
+    sampleRecipient: 'Arjun Mehta (#TS2025)',
+  },
+];
+
 export function AdminNotificationsPage() {
   const [items, setItems] = useState(() => getAdminNotifications());
   const [tab, setTab] = useState('All');
   const [composeOpen, setComposeOpen] = useState(false);
+  const [duplicateAlert, setDuplicateAlert] = useState('');
   const [form, setForm] = useState({
     type: 'Order Status Update',
     title: '',
@@ -462,8 +526,31 @@ export function AdminNotificationsPage() {
 
   const filtered = items.filter((n) => tab === 'All' || n.status === tab);
 
+  const handleUseTemplate = (tpl) => {
+    setForm({
+      type: tpl.type,
+      title: tpl.title,
+      recipient: tpl.sampleRecipient,
+      channel: tpl.channel,
+      scheduled: false,
+    });
+    setDuplicateAlert('');
+    setComposeOpen(true);
+  };
+
   const handleSend = (e) => {
     e.preventDefault();
+    const isDuplicate = items.some(
+      (n) =>
+        n.recipient.toLowerCase() === form.recipient.trim().toLowerCase() &&
+        n.title.toLowerCase() === form.title.trim().toLowerCase() &&
+        n.channel === form.channel
+    );
+    if (isDuplicate) {
+      setDuplicateAlert('Duplicate guard: An identical notification was already sent to this recipient.');
+      return;
+    }
+
     const created = {
       id: `NTF-${Date.now()}`,
       type: form.type,
@@ -474,6 +561,7 @@ export function AdminNotificationsPage() {
       status: form.scheduled ? 'Scheduled' : 'Delivered',
     };
     setItems(saveAdminNotifications([created, ...items]));
+    setDuplicateAlert('');
     setComposeOpen(false);
     setForm({ ...form, title: '', recipient: '' });
   };
@@ -497,7 +585,7 @@ export function AdminNotificationsPage() {
       </div>
 
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-sand bg-white p-3 shadow-sm">
-        {['All', 'Delivered', 'Scheduled'].map((t) => (
+        {['All', 'Delivered', 'Scheduled', 'Templates'].map((t) => (
           <button
             key={t}
             type="button"
@@ -511,33 +599,57 @@ export function AdminNotificationsPage() {
         ))}
       </div>
 
-      <div className="space-y-3">
-        {filtered.map((n) => (
-          <Card key={n.id} className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="rounded-full bg-cream-card px-2.5 py-0.5 font-semibold text-bronze">
-                  {n.channel}
-                </span>
-                <span className="text-navy/60">{n.type}</span>
+      {tab === 'Templates' ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {NOTIFICATION_TEMPLATES.map((tpl) => (
+            <Card key={tpl.id} className="flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="rounded-full bg-cream-card px-2.5 py-0.5 font-semibold text-bronze">
+                    {tpl.channel}
+                  </span>
+                  <span className="text-navy/60">{tpl.type}</span>
+                </div>
+                <p className="mt-2 text-sm font-semibold text-navy">{tpl.title}</p>
+                <p className="mt-1 text-xs text-navy/60">Sample: {tpl.sampleRecipient}</p>
               </div>
-              <p className="mt-1.5 font-semibold text-navy">{n.title}</p>
-              <p className="text-xs text-navy/65">
-                To: {n.recipient} • {n.date}
-              </p>
-            </div>
-            <span
-              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
-                n.status === 'Delivered'
-                  ? 'bg-status-completed text-status-completed-text'
-                  : 'bg-status-cutting text-status-cutting-text'
-              }`}
-            >
-              {n.status}
-            </span>
-          </Card>
-        ))}
-      </div>
+              <div className="flex justify-end border-t border-sand/60 pt-3">
+                <Button variant="outline" size="sm" onClick={() => handleUseTemplate(tpl)}>
+                  Use Template
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((n) => (
+            <Card key={n.id} className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="rounded-full bg-cream-card px-2.5 py-0.5 font-semibold text-bronze">
+                    {n.channel}
+                  </span>
+                  <span className="text-navy/60">{n.type}</span>
+                </div>
+                <p className="mt-1.5 font-semibold text-navy">{n.title}</p>
+                <p className="text-xs text-navy/65">
+                  To: {n.recipient} • {n.date}
+                </p>
+              </div>
+              <span
+                className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
+                  n.status === 'Delivered'
+                    ? 'bg-status-completed text-status-completed-text'
+                    : 'bg-status-cutting text-status-cutting-text'
+                }`}
+              >
+                {n.status}
+              </span>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {composeOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm">
@@ -546,12 +658,20 @@ export function AdminNotificationsPage() {
               <h3 className="font-serif text-2xl font-semibold text-navy">Compose Notification</h3>
               <button
                 type="button"
-                onClick={() => setComposeOpen(false)}
+                onClick={() => {
+                  setComposeOpen(false);
+                  setDuplicateAlert('');
+                }}
                 className="rounded-lg p-1 text-navy/60 hover:bg-cream-card"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+            {duplicateAlert ? (
+              <p className="mt-3 rounded-xl bg-status-cancelled px-3 py-2 text-xs font-medium text-status-cancelled-text">
+                {duplicateAlert}
+              </p>
+            ) : null}
             <form onSubmit={handleSend} className="mt-4 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">

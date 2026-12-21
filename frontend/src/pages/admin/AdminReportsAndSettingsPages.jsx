@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Download, Printer } from 'lucide-react';
+import { Check, Download, Plus, Printer, ShieldCheck, X } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -18,8 +18,10 @@ import {
   getAdminCustomers,
   getAdminOrders,
   getAdminPayments,
+  getAdminUsers,
   getInventory,
   getShopSettings,
+  saveAdminUsers,
   saveShopSettings,
 } from '../../services/adminService';
 
@@ -170,16 +172,50 @@ export function AdminReportsPage() {
   );
 }
 
+const ALL_PERMISSIONS = ['Orders', 'Production', 'Appointments', 'Inventory', 'Payments', 'Settings'];
+
 export function AdminSettingsPage() {
   const [settings, setSettings] = useState(() => getShopSettings());
+  const [users, setUsers] = useState(() => getAdminUsers());
   const [tab, setTab] = useState('shop');
   const [savedBanner, setSavedBanner] = useState('');
+  const [staffOpen, setStaffOpen] = useState(false);
+  const [newStaff, setNewStaff] = useState({
+    name: '',
+    email: '',
+    role: 'Tailor',
+    permissions: ['Orders', 'Production'],
+  });
 
   const handleSave = (e) => {
     e?.preventDefault();
     saveShopSettings(settings);
     setSavedBanner('Shop settings saved successfully.');
     setTimeout(() => setSavedBanner(''), 2500);
+  };
+
+  const toggleStaffPermission = (userId, perm) => {
+    const next = users.map((u) => {
+      if (u.id !== userId || u.role === 'Owner') return u;
+      const has = u.permissions.includes(perm);
+      return {
+        ...u,
+        permissions: has ? u.permissions.filter((p) => p !== perm) : [...u.permissions, perm],
+      };
+    });
+    setUsers(saveAdminUsers(next));
+  };
+
+  const handleAddStaff = (e) => {
+    e.preventDefault();
+    const created = {
+      id: `USR-${Date.now()}`,
+      ...newStaff,
+      active: true,
+    };
+    setUsers(saveAdminUsers([...users, created]));
+    setStaffOpen(false);
+    setNewStaff({ name: '', email: '', role: 'Tailor', permissions: ['Orders', 'Production'] });
   };
 
   const handleBackup = () => {
@@ -221,6 +257,7 @@ export function AdminSettingsPage() {
           ['shop', 'Shop Profile & Hours'],
           ['policies', 'Studio Policies'],
           ['website', 'Website & Integrations'],
+          ['users', 'Users & Access'],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -330,12 +367,114 @@ export function AdminSettingsPage() {
           </Card>
         ) : null}
 
-        <div className="mt-5 flex justify-end">
-          <Button type="submit" variant="primary" size="sm">
-            <Check className="h-4 w-4" /> Save Settings
-          </Button>
-        </div>
+        {tab !== 'users' ? (
+          <div className="mt-5 flex justify-end">
+            <Button type="submit" variant="primary" size="sm">
+              <Check className="h-4 w-4" /> Save Settings
+            </Button>
+          </div>
+        ) : null}
       </form>
+
+      {tab === 'users' ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-navy/70">
+              Owner has full access initially; configure granular tailor permissions below.
+            </p>
+            <Button variant="primary" size="sm" onClick={() => setStaffOpen(true)}>
+              <Plus className="h-4 w-4" /> Add Staff Member
+            </Button>
+          </div>
+
+          <div className="space-y-3">
+            {users.map((u) => (
+              <Card key={u.id} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-serif text-xl font-semibold text-navy">{u.name}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-cream-card px-2.5 py-0.5 text-[11px] font-semibold text-bronze">
+                        <ShieldCheck className="h-3 w-3" /> {u.role}
+                      </span>
+                    </div>
+                    <p className="text-xs text-navy/60">{u.email}</p>
+                  </div>
+                  <span className="rounded-full bg-status-completed px-2.5 py-0.5 text-[11px] font-semibold text-status-completed-text">
+                    {u.role === 'Owner' ? 'Full Access' : 'Custom Access'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 border-t border-sand/60 pt-3">
+                  {ALL_PERMISSIONS.map((perm) => {
+                    const granted = u.permissions.includes(perm);
+                    return (
+                      <button
+                        key={perm}
+                        type="button"
+                        disabled={u.role === 'Owner'}
+                        onClick={() => toggleStaffPermission(u.id, perm)}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          granted
+                            ? 'border-navy bg-navy text-gold-light'
+                            : 'border-sand bg-cream-light text-navy/60'
+                        } ${u.role === 'Owner' ? 'cursor-default opacity-90' : ''}`}
+                      >
+                        {perm}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {staffOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
+            <div className="flex items-center justify-between border-b border-sand pb-3">
+              <h3 className="font-serif text-2xl font-semibold text-navy">Add Studio Staff</h3>
+              <button
+                type="button"
+                onClick={() => setStaffOpen(false)}
+                className="rounded-lg p-1 text-navy/60 hover:bg-cream-card"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddStaff} className="mt-4 space-y-3.5">
+              <Input
+                label="Staff Name"
+                value={newStaff.name}
+                onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                required
+              />
+              <Input
+                label="Email"
+                type="email"
+                value={newStaff.email}
+                onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
+                required
+              />
+              <Input
+                label="Role"
+                value={newStaff.role}
+                onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" size="sm" onClick={() => setStaffOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Add Staff
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
