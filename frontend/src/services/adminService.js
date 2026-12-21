@@ -70,12 +70,97 @@ export function saveInventory(list) {
   return writeStore(KEYS.inventory, list);
 }
 
+const DEFAULT_STOCK_MOVEMENTS = [
+  {
+    id: 'MOV-101',
+    itemId: 'INV-001',
+    itemName: 'Vitale Super 120s Navy Wool',
+    mode: 'Stock Out',
+    qtyChange: '-3.5 meters',
+    reference: 'Order #TS2026',
+    date: '06 Dec 2026',
+  },
+  {
+    id: 'MOV-102',
+    itemId: 'INV-002',
+    itemName: 'Pure Katan Mulberry Silk (Crimson)',
+    mode: 'Stock Out',
+    qtyChange: '-5.5 meters',
+    reference: 'Order #TS2027',
+    date: '10 Dec 2026',
+  },
+  {
+    id: 'MOV-103',
+    itemId: 'INV-005',
+    itemName: 'Breathable Garment Bags (SHAPE Monogram)',
+    mode: 'Stock In',
+    qtyChange: '+25 pcs',
+    reference: 'Supplier Inv #AP-419',
+    date: '12 Dec 2026',
+  },
+];
+
+export function getStockMovements() {
+  return readStore('shape_admin_stock_movements', DEFAULT_STOCK_MOVEMENTS);
+}
+
+export function addStockMovement(entry) {
+  const next = [{ ...entry, id: `MOV-${Date.now()}` }, ...getStockMovements()];
+  return writeStore('shape_admin_stock_movements', next);
+}
+
+export const DEFAULT_ADMIN_USERS = [
+  {
+    id: 'USR-OWNER',
+    name: 'Master Tailor (Owner)',
+    email: 'admin@shape-tailoring.example',
+    role: 'Owner',
+    permissions: ['Orders', 'Production', 'Appointments', 'Inventory', 'Payments', 'Settings'],
+    active: true,
+  },
+  {
+    id: 'USR-CUTTER',
+    name: 'Ramesh Verma',
+    email: 'ramesh.cutter@shape-tailoring.example',
+    role: 'Master Cutter',
+    permissions: ['Orders', 'Production', 'Inventory'],
+    active: true,
+  },
+];
+
+export function getAdminUsers() {
+  return readStore('shape_admin_users', DEFAULT_ADMIN_USERS);
+}
+
+export function saveAdminUsers(list) {
+  return writeStore('shape_admin_users', list);
+}
+
 export function getQuotations() {
   return readStore(KEYS.quotations, INITIAL_QUOTATIONS);
 }
 
 export function saveQuotations(list) {
   return writeStore(KEYS.quotations, list);
+}
+
+export function submitCustomerQuotationRequest({ customerName, garment, fabric, deliveryDate, basePrice, fabricRate }) {
+  const created = {
+    id: `QT-${Math.floor(510 + Math.random() * 480)}`,
+    customerName: customerName || 'Customer',
+    garment,
+    fabric,
+    deliveryDate: deliveryDate || 'Within 14 Days',
+    status: 'Requests',
+    items: [
+      { label: 'Base Tailoring & Pattern', qty: 1, unitPrice: Number(basePrice) || 4000 },
+      { label: `${fabric} (Est. 2.5m)`, qty: 2.5, unitPrice: Number(fabricRate) || 1400 },
+    ],
+    discount: 0,
+    taxRate: 5,
+    advancePercent: 50,
+  };
+  return saveQuotations([created, ...getQuotations()]);
 }
 
 export function getAdminPayments() {
