@@ -149,8 +149,60 @@ export function AdminCustomersPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <Card padding="p-0" className="overflow-x-auto">
+      {/* Mobile Customer Cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((cust) => (
+          <Card key={cust.id} className="space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-semibold text-navy">{cust.name}</p>
+                <p className="text-[11px] font-mono text-bronze">
+                  {cust.id} • {cust.segment}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                  cust.active
+                    ? 'bg-status-completed text-status-completed-text'
+                    : 'bg-status-cancelled text-status-cancelled-text'
+                }`}
+              >
+                {cust.active ? 'Active' : 'Inactive'}
+              </span>
+            </div>
+            <p className="text-xs text-navy/70">
+              {cust.email} • {cust.phone}
+            </p>
+            <div className="flex items-center justify-between border-t border-sand/60 pt-2.5 text-xs">
+              <span className="font-semibold text-navy">
+                {cust.ordersCount} orders • ₹{cust.totalSpent.toLocaleString('en-IN')}
+              </span>
+              <div className="flex gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setActiveCustomer(cust);
+                    setDrawerTab('Overview');
+                  }}
+                >
+                  <Eye className="h-3.5 w-3.5" /> Profile
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => toggleActive(cust.id)}
+                >
+                  {cust.active ? <UserX className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop Table */}
+      <Card padding="p-0" className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[700px] text-left text-xs">
           <thead className="border-b border-sand bg-cream-light text-[11px] uppercase tracking-wider text-navy/65">
             <tr>

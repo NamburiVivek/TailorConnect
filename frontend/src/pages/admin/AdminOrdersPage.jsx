@@ -212,8 +212,59 @@ export function AdminOrdersPage() {
         ) : null}
       </div>
 
-      {/* Orders Table */}
-      <Card padding="p-0" className="overflow-x-auto">
+      {/* Mobile Order Cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.map((order) => (
+          <Card key={order.id} className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(order.id)}
+                    onChange={() => toggleSelect(order.id)}
+                    className="h-4 w-4 accent-navy"
+                  />
+                  <span className="font-mono text-xs font-semibold text-navy">#{order.id}</span>
+                  {order.isWalkIn ? (
+                    <span className="rounded bg-cream-card px-1.5 py-0.5 text-[10px] text-bronze">
+                      Walk-in
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-sm font-semibold text-navy">{order.garment}</p>
+                <p className="text-xs text-navy/65">
+                  {order.customerName} • Due {order.displayDue}
+                </p>
+              </div>
+              <StatusChip status={order.status} />
+            </div>
+            <div className="flex items-center justify-between border-t border-sand/60 pt-2.5 text-xs">
+              <div>
+                <span className="font-semibold text-navy">
+                  ₹{order.amount.toLocaleString('en-IN')}
+                </span>
+                <span className="ml-2 text-bronze">
+                  (Paid ₹{order.paid.toLocaleString('en-IN')})
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveOrder(order);
+                  setDrawerTab('Overview');
+                }}
+              >
+                <Eye className="h-3.5 w-3.5" /> Manage
+              </Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop Orders Table */}
+      <Card padding="p-0" className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="border-b border-sand bg-cream-light text-[11px] uppercase tracking-wider text-navy/65">
             <tr>
@@ -433,7 +484,7 @@ export function AdminOrdersPage() {
       {/* Create Walk-In / Manual Order Modal */}
       {createOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
             <div className="flex items-center justify-between border-b border-sand pb-3">
               <h3 className="font-serif text-2xl font-semibold text-navy">
                 Create Manual / Walk-In Order
