@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   FileText,
@@ -13,6 +15,7 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  Share2,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -307,8 +310,8 @@ export function CustomerCheckoutPage() {
       </div>
 
       {/* Progress */}
-      <Card padding="p-4">
-        <div className="grid grid-cols-4 gap-2 text-center text-xs font-semibold">
+      <Card padding="p-3 sm:p-4">
+        <div className="grid grid-cols-2 gap-2 text-center text-[11px] font-semibold sm:grid-cols-4 sm:text-xs">
           {['Select & Review', 'Payment Method', 'Pay Securely', 'Confirmation'].map(
             (label, idx) => (
               <div
@@ -511,13 +514,39 @@ export function CustomerCheckoutPage() {
                 </p>
               </div>
 
-              <div className="flex justify-between border-t border-sand/60 pt-4">
+              <div className="flex flex-col-reverse gap-2 border-t border-sand/60 pt-4 sm:flex-row sm:justify-between">
                 <Button variant="outline" onClick={() => setStep(1)}>
                   <ArrowLeft className="h-4 w-4" /> Back
                 </Button>
-                <Button variant="gold" onClick={handleConfirmPayment}>
-                  Proceed to Pay ₹{finalPayable.toLocaleString('en-IN')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      navigate('/account/payments/confirmation', {
+                        state: {
+                          orderId: selectedOrder.id,
+                          statusOverride: 'Failed',
+                          txn: {
+                            id: 'TXN-SIM-FAIL',
+                            invoiceId: 'INV-PENDING',
+                            orderId: selectedOrder.id,
+                            amount: finalPayable,
+                            method: `${paymentCategory} (${paymentDetail})`,
+                            date: 'Today',
+                            time: 'Just now',
+                            status: 'Failed',
+                          },
+                        },
+                      })
+                    }
+                  >
+                    Simulate Failure
+                  </Button>
+                  <Button variant="gold" onClick={handleConfirmPayment}>
+                    Proceed to Pay ₹{finalPayable.toLocaleString('en-IN')}
+                  </Button>
+                </div>
               </div>
             </>
           ) : null}
@@ -649,79 +678,129 @@ export function CustomerPaymentHistoryPage() {
         </div>
       </div>
 
-      <Card padding="p-0" className="overflow-x-auto">
-        {filtered.length === 0 ? (
-          <div className="p-10 text-center text-xs text-navy/65">
-            No transactions match your current filter.
-          </div>
-        ) : (
-          <table className="w-full min-w-[680px] text-left text-xs">
-            <thead className="border-b border-sand bg-cream-light text-[11px] uppercase tracking-wider text-navy/65">
-              <tr>
-                <th className="px-4 py-3">Date &amp; Time</th>
-                <th className="px-4 py-3">Transaction / Order</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3">Method</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand/60">
-              {filtered.map((txn) => (
-                <tr key={txn.id} className="hover:bg-cream-light/40">
-                  <td className="px-4 py-3.5 text-navy/75">
-                    {txn.date}
-                    <br />
-                    <span className="text-[11px] text-navy/50">{txn.time}</span>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span className="font-mono font-semibold text-navy">{txn.id}</span>
-                    <br />
-                    <Link
-                      to={`/account/orders/${txn.orderId}`}
-                      className="text-[11px] text-bronze hover:underline"
-                    >
-                      Order #{txn.orderId}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3.5 font-medium text-navy">{txn.description}</td>
-                  <td className="px-4 py-3.5 text-navy/75">{txn.method}</td>
-                  <td className="px-4 py-3.5 font-semibold text-navy">
+      {filtered.length === 0 ? (
+        <Card className="p-10 text-center text-xs text-navy/65">
+          No transactions match your current filter.
+        </Card>
+      ) : (
+        <>
+          {/* Mobile Card View */}
+          <div className="space-y-3 md:hidden">
+            {filtered.map((txn) => (
+              <Card key={txn.id} className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-xs font-semibold text-navy">{txn.id}</span>
+                    <p className="text-[11px] text-navy/60">
+                      {txn.date} • {txn.time}
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${txnBadgeClass(
+                      txn.status
+                    )}`}
+                  >
+                    {txn.status}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-navy">{txn.description}</p>
+                <p className="text-[11px] text-navy/70">
+                  Order #{txn.orderId} • {txn.method}
+                </p>
+                <div className="flex items-center justify-between border-t border-sand/60 pt-2.5">
+                  <span className="font-serif text-lg font-semibold text-navy">
                     ₹{txn.amount.toLocaleString('en-IN')}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${txnBadgeClass(
-                        txn.status
-                      )}`}
+                  </span>
+                  {txn.status === 'Failed' ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate('/account/payments/checkout')}
                     >
-                      {txn.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 text-right">
-                    {txn.status === 'Failed' ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => navigate('/account/payments/checkout')}
-                      >
-                        <RefreshCw className="h-3 w-3" /> Retry
+                      <RefreshCw className="h-3 w-3" /> Retry
+                    </Button>
+                  ) : (
+                    <Link to={`/account/payments/invoice/${txn.invoiceId}`}>
+                      <Button variant="outline" size="sm">
+                        <FileText className="h-3 w-3 text-bronze" /> Invoice
                       </Button>
-                    ) : (
-                      <Link to={`/account/payments/invoice/${txn.invoiceId}`}>
-                        <Button variant="outline" size="sm">
-                          <FileText className="h-3 w-3 text-bronze" /> Invoice
-                        </Button>
-                      </Link>
-                    )}
-                  </td>
+                    </Link>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <Card padding="p-0" className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[680px] text-left text-xs">
+              <thead className="border-b border-sand bg-cream-light text-[11px] uppercase tracking-wider text-navy/65">
+                <tr>
+                  <th className="px-4 py-3">Date &amp; Time</th>
+                  <th className="px-4 py-3">Transaction / Order</th>
+                  <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3">Method</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+              </thead>
+              <tbody className="divide-y divide-sand/60">
+                {filtered.map((txn) => (
+                  <tr key={txn.id} className="hover:bg-cream-light/40">
+                    <td className="px-4 py-3.5 text-navy/75">
+                      {txn.date}
+                      <br />
+                      <span className="text-[11px] text-navy/50">{txn.time}</span>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className="font-mono font-semibold text-navy">{txn.id}</span>
+                      <br />
+                      <Link
+                        to={`/account/orders/${txn.orderId}`}
+                        className="text-[11px] text-bronze hover:underline"
+                      >
+                        Order #{txn.orderId}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-navy">{txn.description}</td>
+                    <td className="px-4 py-3.5 text-navy/75">{txn.method}</td>
+                    <td className="px-4 py-3.5 font-semibold text-navy">
+                      ₹{txn.amount.toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${txnBadgeClass(
+                          txn.status
+                        )}`}
+                      >
+                        {txn.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      {txn.status === 'Failed' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate('/account/payments/checkout')}
+                        >
+                          <RefreshCw className="h-3 w-3" /> Retry
+                        </Button>
+                      ) : (
+                        <Link to={`/account/payments/invoice/${txn.invoiceId}`}>
+                          <Button variant="outline" size="sm">
+                            <FileText className="h-3 w-3 text-bronze" /> Invoice
+                          </Button>
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
@@ -834,7 +913,7 @@ export function CustomerPaymentMethodsPage() {
 
       {addOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-gold/30 bg-cream-light p-6 shadow-elevated">
             <div className="flex items-center justify-between border-b border-sand pb-3">
               <h3 className="font-serif text-2xl font-semibold text-navy">
                 Add Tokenised Method
@@ -898,7 +977,11 @@ export function CustomerPaymentConfirmationPage() {
   const [resent, setResent] = useState(false);
 
   const txn = state?.txn || getTransactions()[0];
+  const paymentStatus = state?.statusOverride || txn.status || 'Successful';
   const order = getCustomerOrders().find((o) => o.id === (state?.orderId || txn.orderId));
+
+  const isSuccess = paymentStatus === 'Successful';
+  const isPending = paymentStatus === 'Pending';
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(txn.id);
@@ -908,15 +991,45 @@ export function CustomerPaymentConfirmationPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Card className="border-status-completed bg-white text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-status-completed text-status-completed-text">
-          <CheckCircle2 className="h-8 w-8" />
+      <Card
+        className={`bg-white text-center ${
+          isSuccess
+            ? 'border-status-completed'
+            : isPending
+              ? 'border-status-stitching'
+              : 'border-status-cancelled'
+        }`}
+      >
+        <div
+          className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+            isSuccess
+              ? 'bg-status-completed text-status-completed-text'
+              : isPending
+                ? 'bg-status-stitching text-status-stitching-text'
+                : 'bg-status-cancelled text-status-cancelled-text'
+          }`}
+        >
+          {isSuccess ? (
+            <CheckCircle2 className="h-8 w-8" />
+          ) : isPending ? (
+            <Clock className="h-8 w-8" />
+          ) : (
+            <AlertTriangle className="h-8 w-8" />
+          )}
         </div>
         <h1 className="mt-4 font-serif text-3xl font-semibold text-navy">
-          Payment Confirmed
+          {isSuccess
+            ? 'Payment Confirmed'
+            : isPending
+              ? 'Payment Verification Pending'
+              : `Payment ${paymentStatus}`}
         </h1>
         <p className="mt-1 text-xs text-navy/70">
-          Your payment has been verified and recorded against Order #{txn.orderId}.
+          {isSuccess
+            ? `Your payment has been verified and recorded against Order #${txn.orderId}.`
+            : isPending
+              ? `Awaiting confirmation from Razorpay for Order #${txn.orderId}.`
+              : `We could not verify the payment for Order #${txn.orderId}. No funds were applied.`}
         </p>
 
         <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-sand bg-cream-light px-4 py-1.5 text-xs font-mono font-semibold text-navy">
@@ -931,7 +1044,7 @@ export function CustomerPaymentConfirmationPage() {
           </button>
         </div>
 
-        <dl className="mt-6 grid gap-3 rounded-xl border border-sand/70 bg-cream-light/60 p-4 text-left text-xs sm:grid-cols-4">
+        <dl className="mt-6 grid grid-cols-2 gap-3 rounded-xl border border-sand/70 bg-cream-light/60 p-4 text-left text-xs sm:grid-cols-4">
           <div>
             <dt className="text-navy/55">Amount</dt>
             <dd className="mt-0.5 font-semibold text-navy">
@@ -940,7 +1053,7 @@ export function CustomerPaymentConfirmationPage() {
           </div>
           <div>
             <dt className="text-navy/55">Method</dt>
-            <dd className="mt-0.5 font-semibold text-navy">{txn.method}</dd>
+            <dd className="mt-0.5 font-semibold text-navy break-words">{txn.method}</dd>
           </div>
           <div>
             <dt className="text-navy/55">Date &amp; Time</dt>
@@ -950,30 +1063,42 @@ export function CustomerPaymentConfirmationPage() {
           </div>
           <div>
             <dt className="text-navy/55">Status</dt>
-            <dd className="mt-0.5 font-semibold text-status-completed-text">{txn.status}</dd>
+            <dd className="mt-0.5 font-semibold text-navy">{paymentStatus}</dd>
           </div>
         </dl>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-navy/65">
-          <Mail className="h-4 w-4 text-bronze" />
-          <span>Receipt sent to your email.</span>
-          <button
-            type="button"
-            onClick={() => setResent(true)}
-            className="font-semibold text-bronze underline"
-          >
-            {resent ? 'Receipt Re-sent!' : 'Resend Receipt'}
-          </button>
-        </div>
+        {isSuccess ? (
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-navy/65">
+            <Mail className="h-4 w-4 text-bronze" />
+            <span>Receipt sent to your email.</span>
+            <button
+              type="button"
+              onClick={() => setResent(true)}
+              className="font-semibold text-bronze underline"
+            >
+              {resent ? 'Receipt Re-sent!' : 'Resend Receipt'}
+            </button>
+          </div>
+        ) : null}
 
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(`/account/payments/invoice/${txn.invoiceId}`)}
-          >
-            <FileText className="h-4 w-4 text-bronze" /> View Invoice
-          </Button>
+          {!isSuccess ? (
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={() => navigate(`/account/payments/checkout?order=${txn.orderId}`)}
+            >
+              <RefreshCw className="h-4 w-4" /> Retry Payment
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/account/payments/invoice/${txn.invoiceId}`)}
+            >
+              <FileText className="h-4 w-4 text-bronze" /> View Invoice
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -1003,12 +1128,23 @@ export function CustomerInvoicePage() {
   const { invoiceId } = useParams();
   const { user } = useAuth();
   const [resent, setResent] = useState(false);
+  const [shared, setShared] = useState(false);
 
   const transactions = getTransactions();
   const txn =
     transactions.find((t) => t.invoiceId === invoiceId) ||
     transactions.find((t) => `INV-${t.orderId}` === invoiceId) ||
     transactions[0];
+
+  const handleShare = () => {
+    if (navigator.share) {
+      navigator.share({ title: `SHAPE Invoice ${txn.invoiceId}`, url: window.location.href }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(window.location.href);
+      setShared(true);
+      setTimeout(() => setShared(false), 1800);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -1020,12 +1156,16 @@ export function CustomerInvoicePage() {
           <ArrowLeft className="h-3.5 w-3.5" /> Payment History
         </Link>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={handleShare}>
+            <Share2 className="h-3.5 w-3.5 text-bronze" />
+            {shared ? 'Link Copied' : 'Share'}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setResent(true)}>
             <Mail className="h-3.5 w-3.5 text-bronze" />
             {resent ? 'Sent to Email' : 'Resend Email'}
           </Button>
           <Button variant="primary" size="sm" onClick={() => window.print()}>
-            <Printer className="h-3.5 w-3.5" /> Print / Download PDF
+            <Printer className="h-3.5 w-3.5" /> Print / PDF
           </Button>
         </div>
       </div>
