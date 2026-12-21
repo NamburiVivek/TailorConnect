@@ -181,7 +181,7 @@ export function CustomerLayout() {
               className="fixed inset-0 bg-navy/60 backdrop-blur-sm"
               onClick={() => setSidebarOpen(false)}
             />
-            <aside className="relative z-10 w-64 bg-navy shadow-elevated">
+            <aside className="relative z-10 w-64 overflow-y-auto bg-navy shadow-elevated">
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
                 <BrandLogo variant="dark" size="sm" />
                 <button
@@ -198,12 +198,43 @@ export function CustomerLayout() {
         ) : null}
 
         {/* Warm Cream Main Content */}
-        <main className="flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-x-hidden p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           <div className="mx-auto max-w-6xl">
             <Outlet />
           </div>
         </main>
       </div>
+
+      {/* Mobile Bottom Quick-Nav */}
+      <nav
+        aria-label="Customer mobile quick navigation"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-gold/20 bg-navy/95 px-1 py-1.5 text-white backdrop-blur-md lg:hidden"
+      >
+        {[
+          { label: 'Home', to: '/account', icon: LayoutDashboard, end: true },
+          { label: 'Measure', to: '/account/measurements', icon: Ruler },
+          { label: 'Orders', to: '/account/orders', icon: Shirt },
+          { label: 'Visits', to: '/account/appointments', icon: Calendar },
+          { label: 'Pay', to: '/account/payments', icon: CreditCard },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium ${
+                  isActive ? 'text-gold-light' : 'text-white/70'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
 
       {searchOpen ? (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-navy/75 p-4 pt-20 backdrop-blur-sm">
