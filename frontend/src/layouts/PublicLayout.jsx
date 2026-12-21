@@ -66,7 +66,7 @@ export function PublicLayout() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-cream text-navy">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-cream text-navy">
       {/* Top Midnight Navy Navigation */}
       <header className="sticky top-0 z-40 border-b border-gold/15 bg-navy/95 text-white backdrop-blur-md">
         <div className="mx-auto flex min-h-[4.5rem] max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
@@ -332,6 +332,9 @@ export function PublicLayout() {
               <li><Link to="/design-gallery" className="hover:text-gold-light">Design Gallery</Link></li>
               <li><Link to="/fabrics" className="hover:text-gold-light">Fabrics</Link></li>
               <li><Link to="/services" className="hover:text-gold-light">Services</Link></li>
+              <li><Link to="/contact" className="hover:text-gold-light">Contact Studio</Link></li>
+              <li><Link to="/privacy" className="hover:text-gold-light">Privacy Policy</Link></li>
+              <li><Link to="/terms" className="hover:text-gold-light">Terms &amp; Conditions</Link></li>
             </ul>
           </div>
 
