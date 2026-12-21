@@ -390,10 +390,10 @@ export function HomePage() {
           }}
         />
 
-        <div className="relative mx-auto flex min-h-[540px] max-w-7xl flex-col justify-between px-4 py-16 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-22">
+        <div className="relative mx-auto flex min-h-[480px] max-w-7xl flex-col justify-between px-4 py-12 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-20">
           <div className="max-w-xl">
             <Eyebrow light>Crafted Around You • Bespoke Atelier</Eyebrow>
-            <h1 className="mt-5 font-serif text-5xl font-semibold leading-[1.03] tracking-tight sm:text-6xl lg:text-[4.5rem]">
+            <h1 className="mt-5 font-serif text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-[4.5rem]">
               Your Style.
               <br />
               <span className="italic font-medium text-gold-light">Your Fit.</span>
@@ -455,8 +455,8 @@ export function HomePage() {
 
         {/* 2. VALUE STRIP SCROLLER */}
         <div className="relative overflow-hidden border-t border-gold/15 bg-navy-800/90 backdrop-blur-sm">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-14 bg-gradient-to-r from-navy-800 to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-14 bg-gradient-to-l from-navy-800 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-navy-800 to-transparent sm:w-14" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-navy-800 to-transparent sm:w-14" />
           <div className="animate-shape-marquee">
             {[0, 1].map((loopIndex) => (
               <div key={loopIndex} className="flex shrink-0">
@@ -466,7 +466,7 @@ export function HomePage() {
                     <a
                       key={`${loopIndex}-${prop.title}`}
                       href={prop.target}
-                      className="flex shrink-0 items-center gap-4 border-r border-white/10 px-8 py-5 transition hover:bg-white/[0.04]"
+                      className="flex shrink-0 items-center gap-3.5 border-r border-white/10 px-5 py-4 transition hover:bg-white/[0.04] sm:gap-4 sm:px-8 sm:py-5"
                     >
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-navy text-gold-light">
                         <Icon className="h-5 w-5" strokeWidth={1.75} />
@@ -497,7 +497,7 @@ export function HomePage() {
             </p>
           </div>
 
-          <div className="inline-flex rounded-full border border-sand bg-white p-1 shadow-sm">
+          <div className="flex flex-wrap justify-center rounded-full border border-sand bg-white p-1 shadow-sm">
             {[
               ['All', 'All Collections'],
               ['Men', "Men's Bespoke"],
@@ -507,7 +507,7 @@ export function HomePage() {
                 key={key}
                 type="button"
                 onClick={() => setAudienceFilter(key)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:px-4 ${
                   audienceFilter === key
                     ? 'bg-navy text-gold-light shadow-sm'
                     : 'text-navy/70 hover:text-navy'
@@ -519,13 +519,13 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {filteredCategories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => handleCategoryClick(cat.filterMatch)}
-              className="group relative h-80 overflow-hidden rounded-2xl border border-sand bg-navy text-left shadow-card transition duration-300 hover:-translate-y-1.5 hover:shadow-elevated"
+              className="group relative h-64 overflow-hidden rounded-2xl border border-sand bg-navy text-left shadow-card transition duration-300 hover:-translate-y-1.5 hover:shadow-elevated sm:h-80"
             >
               <img
                 src={cat.image}
@@ -563,14 +563,14 @@ export function HomePage() {
       <section id="about" className="relative overflow-hidden bg-navy text-white">
         <div className="mx-auto grid max-w-7xl items-stretch lg:grid-cols-12">
           {/* Left Studio Craft Photo */}
-          <div className="relative min-h-[320px] lg:col-span-5 lg:min-h-[540px]">
+          <div className="relative min-h-[240px] sm:min-h-[320px] lg:col-span-5 lg:min-h-[540px]">
             <img
               src={craftDetailsImg}
               alt="Master tailor stitching wool fabric in the SHAPE atelier"
               className="absolute inset-0 h-full w-full object-cover"
             />
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 hidden lg:block"
               style={{
                 background:
                   'linear-gradient(90deg, rgba(0,19,30,0.15) 0%, rgba(0,19,30,0.55) 75%, #00131E 100%)',
@@ -580,13 +580,13 @@ export function HomePage() {
               className="absolute inset-0 lg:hidden"
               style={{
                 background:
-                  'linear-gradient(180deg, transparent 50%, #00131E 100%)',
+                  'linear-gradient(180deg, transparent 35%, #00131E 100%)',
               }}
             />
           </div>
 
           {/* Right Bespoke Story & Stepper */}
-          <div className="relative px-4 py-14 sm:px-6 lg:col-span-7 lg:px-12 lg:py-18">
+          <div className="relative px-4 py-12 sm:px-6 lg:col-span-7 lg:px-12 lg:py-16">
             <Eyebrow light>A Little About Us</Eyebrow>
             <h2 className="mt-3 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
               The Difference is <span className="italic text-gold-light">in the Details.</span>
@@ -702,7 +702,7 @@ export function HomePage() {
             return (
               <div
                 key={item.id}
-                className="group w-[290px] shrink-0 snap-start overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition hover:-translate-y-1 sm:w-[320px]"
+                className="group w-[260px] shrink-0 snap-start overflow-hidden rounded-2xl border border-sand bg-white shadow-card transition hover:-translate-y-1 sm:w-[320px]"
               >
                 <div className="relative h-56 overflow-hidden bg-navy">
                   <img
@@ -836,13 +836,13 @@ export function HomePage() {
                 <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-navy/65">
                   3. Select Fit Preference
                 </p>
-                <div className="inline-flex rounded-xl border border-sand bg-white p-1">
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-sand bg-white p-1 sm:inline-flex">
                   {FIT_OPTIONS.map((fit) => (
                     <button
                       key={fit}
                       type="button"
                       onClick={() => setSelectedFit(fit)}
-                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:px-4 ${
                         selectedFit === fit ? 'bg-gold-light text-navy' : 'text-navy/70 hover:text-navy'
                       }`}
                     >
@@ -1055,7 +1055,7 @@ export function HomePage() {
       {/* Design Quick-View Modal */}
       {quickViewDesign ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-gold/30 bg-cream-light shadow-elevated">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gold/30 bg-cream-light shadow-elevated">
             <div className="relative h-56 bg-navy text-white">
               <img
                 src={quickViewDesign.image}

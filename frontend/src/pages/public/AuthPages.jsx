@@ -112,7 +112,7 @@ function RegistrationStepper({ currentStep }) {
                 {isDone ? <Check className="h-4 w-4" strokeWidth={2.5} /> : step.num}
               </div>
               <span
-                className={`mt-2 text-xs font-semibold ${
+                className={`mt-2 text-[11px] font-semibold sm:text-xs ${
                   isActive || isDone ? 'text-navy' : 'text-navy/50'
                 }`}
               >
@@ -124,7 +124,7 @@ function RegistrationStepper({ currentStep }) {
             </div>
             {index < steps.length - 1 ? (
               <div
-                className={`mx-3 -mt-5 h-0.5 flex-1 ${
+                className={`mx-1.5 -mt-5 h-0.5 flex-1 sm:mx-3 ${
                   currentStep > step.num ? 'bg-gold' : 'bg-sand'
                 }`}
               />
