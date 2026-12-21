@@ -33,6 +33,7 @@ export function CustomerSettingsPage() {
     email: user?.email || 'arjun.mehta@example.com',
     phone: user?.phone || '+91 98450 11223',
     dob: user?.dob || '1994-06-15',
+    avatar: user?.avatar || '',
   });
 
   const [addresses, setAddresses] = useState(() => getAddresses());
@@ -88,6 +89,16 @@ export function CustomerSettingsPage() {
     setTimeout(() => setSavedNotice(''), 2500);
   };
 
+  const handleAvatarChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPersonal((prev) => ({ ...prev, avatar: String(reader.result || '') }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSavePersonal = (e) => {
     e.preventDefault();
     updateCustomerProfile({
@@ -95,6 +106,7 @@ export function CustomerSettingsPage() {
       email: personal.email,
       phone: personal.phone,
       dob: personal.dob,
+      avatar: personal.avatar,
     });
     flashSaved('Personal details saved.');
   };
@@ -197,6 +209,22 @@ export function CustomerSettingsPage() {
       {section === 'personal' ? (
         <Card>
           <h2 className="font-serif text-2xl font-semibold text-navy">Personal Information</h2>
+          <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-sand/70 bg-cream-light/60 p-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-gold/50 bg-navy text-lg font-serif font-semibold text-gold-light">
+              {personal.avatar ? (
+                <img src={personal.avatar} alt={personal.name} className="h-full w-full object-cover" />
+              ) : (
+                personal.name.slice(0, 2).toUpperCase()
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-navy">Profile Picture</p>
+              <label className="inline-flex cursor-pointer items-center rounded-xl border border-sand bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:border-bronze">
+                Upload Photo
+                <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+              </label>
+            </div>
+          </div>
           <form onSubmit={handleSavePersonal} className="mt-5 grid gap-4 sm:grid-cols-2">
             <Input
               label="Full Name"
@@ -655,6 +683,27 @@ export function CustomerNotificationsPage() {
                 onChange={(e) => setPrefs({ ...prefs, dndEnd: e.target.value })}
                 disabled={!prefs.dndEnabled}
               />
+            </div>
+          </Card>
+
+          <Card className="space-y-3">
+            <h2 className="font-serif text-2xl font-semibold text-navy">Notification Preview</h2>
+            <div className="rounded-xl border border-sand bg-cream-light p-3 text-xs">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-bronze">
+                Email Preview
+              </span>
+              <p className="mt-1 font-semibold text-navy">
+                SHAPE Studio • Order #TS2026 Moved to Stitching
+              </p>
+              <p className="mt-0.5 text-navy/70">
+                Your Savile Midnight Custom Suit has entered stitching and is on track for trial fitting.
+              </p>
+            </div>
+            <div className="rounded-xl border border-gold/30 bg-navy p-3 text-xs text-white">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-gold-light">
+                Browser / Mobile Push Preview
+              </span>
+              <p className="mt-1 font-semibold">SHAPE Atelier: Trial Fitting Tomorrow at 11:30 AM</p>
             </div>
           </Card>
         </div>

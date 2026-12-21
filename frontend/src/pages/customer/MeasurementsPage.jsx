@@ -388,6 +388,28 @@ export function CustomerMeasurementsPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <div className="relative my-4 flex items-center justify-center rounded-xl bg-white py-4 border border-sand/70">
+              <svg
+                viewBox="0 0 180 210"
+                className="h-40 w-40 text-navy"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <path d="M74 18 C74 28, 106 28, 106 18" />
+                <path d="M74 24 L38 42 L26 118 L46 122 L52 64 L52 190 L88 190 L88 128 L92 128 L92 190 L128 190 L128 64 L134 122 L154 118 L142 42 L106 24" />
+                <line x1="40" y1="42" x2="140" y2="42" stroke="#AE6223" strokeDasharray="3 3" />
+                <line x1="52" y1="74" x2="128" y2="74" stroke="#AE6223" strokeDasharray="3 3" />
+                <line x1="54" y1="112" x2="126" y2="112" stroke="#AE6223" strokeDasharray="3 3" />
+                <line x1="52" y1="150" x2="128" y2="150" stroke="#AE6223" strokeDasharray="3 3" />
+              </svg>
+              <div className="absolute right-4 top-5 space-y-3 text-[10px] font-semibold">
+                <div className="rounded-full border border-gold/40 bg-gold-pale px-2 py-0.5 text-bronze">Shoulder</div>
+                <div className="rounded-full border border-gold/40 bg-gold-pale px-2 py-0.5 text-bronze">Chest</div>
+                <div className="rounded-full border border-gold/40 bg-gold-pale px-2 py-0.5 text-bronze">Waist</div>
+                <div className="rounded-full border border-gold/40 bg-gold-pale px-2 py-0.5 text-bronze">Hips</div>
+              </div>
+            </div>
             <div className="mt-4 space-y-3">
               {GUIDE_TIPS.map((item) => (
                 <div key={item.name} className="rounded-xl border border-sand/70 bg-white p-3.5">
