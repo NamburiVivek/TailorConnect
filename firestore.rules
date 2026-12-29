@@ -24,8 +24,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Registration OTP hashes are strictly backend-only (Firebase Admin SDK)
+    // Registration & login OTP hashes are strictly backend-only (Firebase Admin SDK)
     match /email_otps/{docId} {
+      allow read, write: if false;
+    }
+
+    match /login_otps/{docId} {
       allow read, write: if false;
     }
 

@@ -138,32 +138,101 @@ function RegistrationStepper({ currentStep }) {
 }
 
 export function LoginPage() {
-  const { loginWithEmail, sendPasswordReset, isFirebaseMode } = useAuth();
+  const {
+    loginWithEmail,
+    initiateLoginOtp,
+    verifyAndCompleteLoginOtp,
+    sendPasswordReset,
+    isFirebaseMode,
+  } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [loginInfo, setLoginInfo] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [resetMode, setResetMode] = useState(null); // null | 'forgot' | 'reset' | 'done'
   const [resetEmail, setResetEmail] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmNewPass, setConfirmNewPass] = useState('');
   const [resetErr, setResetErr] = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const t = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const handleSendLoginOtp = async () => {
     setLoginError('');
-    if (isFirebaseMode && (!email.trim() || !password)) {
+    setLoginInfo('');
+    if (!email.trim() || !password) {
       setLoginError('Please enter your email and password.');
       return;
     }
     setSubmitting(true);
     try {
-      await loginWithEmail(email, password, { portal: 'customer', remember: true });
-      navigate('/account');
+      const res = await initiateLoginOtp(email, password, { portal: 'customer', remember: true });
+      if (res?.demoMode) {
+        navigate('/account');
+        return;
+      }
+      setOtpStep(true);
+      setOtpCooldown(res?.cooldownSeconds || 30);
+      setLoginInfo(`A 6-digit login OTP has been sent to ${email.trim()}.`);
     } catch (err) {
       setLoginError(err.message || 'Sign in failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginInfo('');
+    if (isFirebaseMode && (!email.trim() || !password)) {
+      setLoginError('Please enter your email and password.');
+      return;
+    }
+    if (!isFirebaseMode) {
+      setSubmitting(true);
+      try {
+        await loginWithEmail(email, password, { portal: 'customer', remember: true });
+        navigate('/account');
+      } catch (err) {
+        setLoginError(err.message || 'Sign in failed.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (!otpStep) {
+      await handleSendLoginOtp();
+      return;
+    }
+
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setLoginError('Please enter the 6-digit login OTP sent to your email.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await verifyAndCompleteLoginOtp({
+        email,
+        password,
+        otp: otpCode,
+        portal: 'customer',
+        remember: true,
+      });
+      navigate('/account');
+    } catch (err) {
+      setLoginError(err.message || 'Invalid OTP code.');
     } finally {
       setSubmitting(false);
     }
@@ -246,11 +315,24 @@ export function LoginPage() {
                 </div>
               ) : null}
 
+              {loginInfo ? (
+                <div className="rounded-xl border border-[#9FD0B0] bg-status-completed px-3.5 py-2.5 text-xs font-medium text-status-completed-text">
+                  {loginInfo}
+                </div>
+              ) : null}
+
               <Input
                 label="Email Address"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (otpStep) {
+                    setOtpStep(false);
+                    setOtpCode('');
+                    setLoginInfo('');
+                  }
+                }}
                 placeholder="name@example.com"
                 icon={Mail}
               />
@@ -277,6 +359,32 @@ export function LoginPage() {
                 </div>
               </label>
 
+              {isFirebaseMode && otpStep ? (
+                <div className="space-y-3 rounded-xl border border-gold/50 bg-gold-pale/40 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy">
+                      <ShieldCheck className="h-4 w-4 text-bronze" /> Login OTP Verification
+                    </span>
+                    <button
+                      type="button"
+                      disabled={otpCooldown > 0 || submitting}
+                      onClick={handleSendLoginOtp}
+                      className="text-xs font-semibold text-bronze underline disabled:opacity-50"
+                    >
+                      {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
+                    </button>
+                  </div>
+                  <Input
+                    label="6-Digit Verification OTP"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                  />
+                </div>
+              ) : null}
+
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -292,7 +400,15 @@ export function LoginPage() {
               </div>
 
               <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
-                {submitting ? 'Signing In...' : 'Sign In to Customer Portal'}
+                {submitting
+                  ? otpStep
+                    ? 'Verifying OTP & Signing In...'
+                    : 'Sending Verification OTP...'
+                  : isFirebaseMode
+                    ? otpStep
+                      ? 'Verify OTP & Sign In'
+                      : 'Sign In & Send OTP'
+                    : 'Sign In to Customer Portal'}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </form>
@@ -1219,32 +1335,104 @@ export function RegisterPage() {
 }
 
 export function AdminLoginPage() {
-  const { loginWithEmail, sendPasswordReset, isFirebaseMode } = useAuth();
+  const {
+    loginWithEmail,
+    initiateLoginOtp,
+    verifyAndCompleteLoginOtp,
+    sendPasswordReset,
+    isFirebaseMode,
+  } = useAuth();
   const navigate = useNavigate();
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [loginInfo, setLoginInfo] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [resetView, setResetView] = useState(null); // null | 'forgot' | 'reset' | 'done'
   const [resetEmail, setResetEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetError, setResetError] = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const t = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const handleSendAdminOtp = async () => {
     setLoginError('');
-    if (isFirebaseMode && (!adminEmail.trim() || !adminPass)) {
+    setLoginInfo('');
+    if (!adminEmail.trim() || !adminPass) {
       setLoginError('Please enter your admin email and password.');
       return;
     }
     setSubmitting(true);
     try {
-      await loginWithEmail(adminEmail, adminPass, { portal: 'admin', remember: rememberMe });
-      navigate('/admin/dashboard');
+      const res = await initiateLoginOtp(adminEmail, adminPass, {
+        portal: 'admin',
+        remember: rememberMe,
+      });
+      if (res?.demoMode) {
+        navigate('/admin/dashboard');
+        return;
+      }
+      setOtpStep(true);
+      setOtpCooldown(res?.cooldownSeconds || 30);
+      setLoginInfo(`A 6-digit login OTP has been sent to ${adminEmail.trim()}.`);
     } catch (err) {
       setLoginError(err.message || 'Admin login failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginInfo('');
+    if (isFirebaseMode && (!adminEmail.trim() || !adminPass)) {
+      setLoginError('Please enter your admin email and password.');
+      return;
+    }
+    if (!isFirebaseMode) {
+      setSubmitting(true);
+      try {
+        await loginWithEmail(adminEmail, adminPass, { portal: 'admin', remember: rememberMe });
+        navigate('/admin/dashboard');
+      } catch (err) {
+        setLoginError(err.message || 'Admin login failed.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (!otpStep) {
+      await handleSendAdminOtp();
+      return;
+    }
+
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setLoginError('Please enter the 6-digit login OTP sent to your admin email.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await verifyAndCompleteLoginOtp({
+        email: adminEmail,
+        password: adminPass,
+        otp: otpCode,
+        portal: 'admin',
+        remember: rememberMe,
+      });
+      navigate('/admin/dashboard');
+    } catch (err) {
+      setLoginError(err.message || 'Invalid OTP code.');
     } finally {
       setSubmitting(false);
     }
@@ -1307,11 +1495,23 @@ export function AdminLoginPage() {
                   {loginError}
                 </p>
               ) : null}
+              {loginInfo ? (
+                <p className="rounded-xl border border-[#9FD0B0] bg-status-completed px-3 py-2 text-xs font-medium text-status-completed-text">
+                  {loginInfo}
+                </p>
+              ) : null}
               <Input
                 label="Admin Email"
                 type="email"
                 value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
+                onChange={(e) => {
+                  setAdminEmail(e.target.value);
+                  if (otpStep) {
+                    setOtpStep(false);
+                    setOtpCode('');
+                    setLoginInfo('');
+                  }
+                }}
                 placeholder="admin@yourdomain.com"
                 icon={Mail}
               />
@@ -1323,6 +1523,31 @@ export function AdminLoginPage() {
                 placeholder="••••••••"
                 icon={Lock}
               />
+              {isFirebaseMode && otpStep ? (
+                <div className="space-y-3 rounded-xl border border-gold/50 bg-gold-pale/40 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy">
+                      <ShieldCheck className="h-4 w-4 text-bronze" /> Admin Login OTP
+                    </span>
+                    <button
+                      type="button"
+                      disabled={otpCooldown > 0 || submitting}
+                      onClick={handleSendAdminOtp}
+                      className="text-xs font-semibold text-bronze underline disabled:opacity-50"
+                    >
+                      {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
+                    </button>
+                  </div>
+                  <Input
+                    label="6-Digit Verification OTP"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                  />
+                </div>
+              ) : null}
               <div className="flex items-center justify-between text-xs">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-navy/80">
                   <input
@@ -1346,7 +1571,15 @@ export function AdminLoginPage() {
                 </button>
               </div>
               <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
-                {submitting ? 'Verifying Admin Role...' : 'Enter Tailor Admin Portal'}
+                {submitting
+                  ? otpStep
+                    ? 'Verifying OTP & Role...'
+                    : 'Sending Admin OTP...'
+                  : isFirebaseMode
+                    ? otpStep
+                      ? 'Verify OTP & Enter Portal'
+                      : 'Send OTP & Continue'
+                    : 'Enter Tailor Admin Portal'}
               </Button>
             </form>
           ) : null}

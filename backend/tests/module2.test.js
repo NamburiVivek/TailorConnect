@@ -3,7 +3,12 @@ import test from 'node:test';
 import { createApp } from '../src/app.js';
 import { createVerifyFirebaseToken } from '../src/middleware/auth.js';
 import { onboardCustomerAccount } from '../src/services/customerAccountService.js';
-import { sendRegistrationOtp, verifyRegistrationOtp } from '../src/services/otpService.js';
+import {
+  sendLoginOtp,
+  sendRegistrationOtp,
+  verifyLoginOtp,
+  verifyRegistrationOtp,
+} from '../src/services/otpService.js';
 
 async function startTestServer(app) {
   const server = await new Promise((resolve) => {
@@ -110,6 +115,9 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
           dbOverride: fakeDb,
           adminAuthOverride: mockAuthAdmin,
         }),
+      sendLoginOtp: (payload) =>
+        sendLoginOtp(payload, { dbOverride: fakeDb, emailSender: mockEmailSender }),
+      verifyLoginOtp: (payload) => verifyLoginOtp(payload, { dbOverride: fakeDb }),
     },
     customerDeps: {
       onboardCustomerAccount: (authCtx, payload) =>
@@ -257,6 +265,44 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
       body: JSON.stringify({ name: 'Priya Sharma', phone: '+91 98765 43210' }),
     });
     assert.equal(sentEmails.filter((m) => /Welcome/i.test(m.subject)).length, 1);
+
+    // Login OTP: unauthenticated blocked -> 401; authenticated sends OTP; wrong rejected -> 400; valid -> 200
+    const unauthLoginOtp = await fetch(`${baseUrl}/api/auth/login-otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Priya' }),
+    });
+    assert.equal(unauthLoginOtp.status, 401);
+
+    const sendLoginOtpRes = await fetch(`${baseUrl}/api/auth/login-otp/send`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer valid-cust',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: 'Priya Sharma' }),
+    });
+    assert.equal(sendLoginOtpRes.status, 200);
+    const loginOtpMail = sentEmails.find(
+      (m) => m.to === 'priya@example.com' && /Sign-In/i.test(m.subject)
+    );
+    assert.ok(loginOtpMail);
+    const loginCode = loginOtpMail.text.match(/\b(\d{6})\b/)[1];
+
+    const badLoginVerify = await fetch(`${baseUrl}/api/auth/login-otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'priya@example.com', otp: '000000' }),
+    });
+    assert.equal(badLoginVerify.status, 400);
+
+    const okLoginVerify = await fetch(`${baseUrl}/api/auth/login-otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'priya@example.com', otp: loginCode }),
+    });
+    assert.equal(okLoginVerify.status, 200);
+    assert.equal(fakeDb.store.login_otps?.has('priya@example.com'), false);
   } finally {
     await close();
   }

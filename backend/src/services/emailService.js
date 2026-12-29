@@ -108,6 +108,36 @@ export async function sendRegistrationOtpEmail(
   });
 }
 
+export async function sendLoginOtpEmail(
+  { to, name, otp },
+  emailSender = sendTransactionalEmail
+) {
+  if (!to) {
+    return { sent: false, skippedReason: 'RECIPIENT_MISSING' };
+  }
+  const safeName = escapeHtml(name || 'Customer');
+  const safeOtp = escapeHtml(otp);
+  return emailSender({
+    to,
+    subject: 'Your SHAPE Sign-In Verification OTP',
+    text: `Hello ${name || 'Customer'}, your SHAPE sign-in verification OTP is ${otp}. It expires in 10 minutes. Do not share this code with anyone.`,
+    html: `
+      <div style="font-family:Georgia,serif;color:#00131E;max-width:560px;margin:0 auto;padding:24px;border:1px solid #E6DEC8;border-radius:12px;">
+        <h2 style="margin:0 0 12px;color:#00131E;">Sign-In Verification Code</h2>
+        <p style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#334155;">
+          Hello ${safeName}, enter this 6-digit verification code to finish signing in to your SHAPE account:
+        </p>
+        <div style="margin:20px 0;padding:14px 20px;background:#FAF6EE;border:1px solid #D9B775;border-radius:10px;text-align:center;font-family:monospace;font-size:28px;font-weight:bold;letter-spacing:8px;color:#00131E;">
+          ${safeOtp}
+        </div>
+        <p style="font-family:Arial,sans-serif;font-size:12px;color:#64748B;">
+          This code expires in 10 minutes. If you did not attempt to sign in, please reset your password immediately.
+        </p>
+      </div>
+    `,
+  });
+}
+
 export async function sendAccountCreatedEmail(
   { to, name },
   emailSender = sendTransactionalEmail

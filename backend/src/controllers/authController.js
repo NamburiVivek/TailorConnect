@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { getFirestoreDb, isFirebaseAdminReady } from '../config/firebaseAdmin.js';
-import { sendRegistrationOtp, verifyRegistrationOtp } from '../services/otpService.js';
+import {
+  sendLoginOtp,
+  sendRegistrationOtp,
+  verifyLoginOtp,
+  verifyRegistrationOtp,
+} from '../services/otpService.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 
 export const verifySessionBodySchema = z.object({
@@ -29,9 +34,15 @@ export const verifyRegisterOtpSchema = z.object({
   otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits.'),
 });
 
+export const sendLoginOtpSchema = z.object({
+  name: z.string().trim().max(120).optional().default(''),
+});
+
 export function createAuthController(deps = {}) {
   const sendOtpSvc = deps.sendRegistrationOtp || sendRegistrationOtp;
   const verifyOtpSvc = deps.verifyRegistrationOtp || verifyRegistrationOtp;
+  const sendLoginOtpSvc = deps.sendLoginOtp || sendLoginOtp;
+  const verifyLoginOtpSvc = deps.verifyLoginOtp || verifyLoginOtp;
 
   return {
     async sendRegisterOtp(req, res) {
@@ -41,6 +52,18 @@ export function createAuthController(deps = {}) {
     async verifyRegisterOtp(req, res) {
       const result = await verifyOtpSvc(req.body);
       return sendSuccess(res, result, 'Email OTP verified successfully.');
+    },
+    async sendLoginOtp(req, res) {
+      const result = await sendLoginOtpSvc({
+        uid: req.auth.uid,
+        email: req.auth.email,
+        name: req.body?.name || '',
+      });
+      return sendSuccess(res, result, 'Login OTP sent to your email.');
+    },
+    async verifyLoginOtp(req, res) {
+      const result = await verifyLoginOtpSvc(req.body);
+      return sendSuccess(res, result, 'Login OTP verified successfully.');
     },
   };
 }

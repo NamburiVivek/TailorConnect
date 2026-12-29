@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   browserLocalPersistence,
   browserSessionPersistence,
@@ -126,6 +126,7 @@ export function AuthProvider({ children }) {
   });
 
   const [authLoading, setAuthLoading] = useState(() => Boolean(isFirebaseConfigured));
+  const otpGateActiveRef = useRef(false);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !firebaseAuth) {
@@ -134,6 +135,7 @@ export function AuthProvider({ children }) {
     }
 
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
+      if (otpGateActiveRef.current) return;
       if (!firebaseUser) {
         setUser(null);
         setAuthLoading(false);
@@ -218,6 +220,69 @@ export function AuthProvider({ children }) {
     } catch (err) {
       throw new Error(mapFirebaseAuthError(err));
     }
+  };
+
+  const initiateLoginOtp = async (
+    email,
+    password,
+    { portal = 'customer', remember = true } = {}
+  ) => {
+    if (!isFirebaseConfigured || !firebaseAuth) {
+      await loginWithEmail(email, password, { portal, remember });
+      return { demoMode: true };
+    }
+
+    otpGateActiveRef.current = true;
+    try {
+      await setPersistence(
+        firebaseAuth,
+        remember ? browserLocalPersistence : browserSessionPersistence
+      );
+      const cred = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+      const tokenResult = await getIdTokenResult(cred.user, true);
+
+      if (portal === 'admin') {
+        const isClaimAdmin =
+          tokenResult.claims?.role === 'admin' && tokenResult.claims?.admin === true;
+        if (!isClaimAdmin) {
+          throw new Error('Access denied. This account does not have tailor admin privileges.');
+        }
+        await apiRequest('/auth/admin-check', { token: tokenResult.token });
+      }
+
+      const res = await apiRequest('/auth/login-otp/send', {
+        method: 'POST',
+        token: tokenResult.token,
+        body: { name: cred.user.displayName || '' },
+      });
+      return res.data;
+    } catch (err) {
+      throw new Error(mapFirebaseAuthError(err));
+    } finally {
+      await signOut(firebaseAuth).catch(() => {});
+      setUser(null);
+      otpGateActiveRef.current = false;
+    }
+  };
+
+  const verifyAndCompleteLoginOtp = async ({
+    email,
+    password,
+    otp,
+    portal = 'customer',
+    remember = true,
+  }) => {
+    if (!isFirebaseConfigured || !firebaseAuth) {
+      return loginWithEmail(email, password, { portal, remember });
+    }
+    await apiRequest('/auth/login-otp/verify', {
+      method: 'POST',
+      body: {
+        email: email.trim(),
+        otp: otp.trim(),
+      },
+    });
+    return loginWithEmail(email, password, { portal, remember });
   };
 
   const sendRegistrationOtp = async ({ fullName, email, phone }) => {
@@ -348,6 +413,8 @@ export function AuthProvider({ children }) {
         authLoading,
         isFirebaseMode: isFirebaseConfigured,
         loginWithEmail,
+        initiateLoginOtp,
+        verifyAndCompleteLoginOtp,
         sendRegistrationOtp,
         verifyRegistrationOtp,
         registerCustomer,

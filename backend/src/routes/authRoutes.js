@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createAuthController,
   getSessionIdentity,
+  sendLoginOtpSchema,
   sendRegisterOtpSchema,
   verifyAdminAccess,
   verifyRegisterOtpSchema,
@@ -26,6 +27,17 @@ export function createAuthRouter(verifyTokenMiddleware, otpDeps = {}) {
     '/register-otp/verify',
     validate({ body: verifyRegisterOtpSchema }),
     asyncHandler(authCtrl.verifyRegisterOtp)
+  );
+  router.post(
+    '/login-otp/send',
+    verifyTokenMiddleware,
+    validate({ body: sendLoginOtpSchema }),
+    asyncHandler(authCtrl.sendLoginOtp)
+  );
+  router.post(
+    '/login-otp/verify',
+    validate({ body: verifyRegisterOtpSchema }),
+    asyncHandler(authCtrl.verifyLoginOtp)
   );
   router.get('/me', verifyTokenMiddleware, asyncHandler(getSessionIdentity));
   router.post(
