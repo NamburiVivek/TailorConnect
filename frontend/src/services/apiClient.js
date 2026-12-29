@@ -1,6 +1,8 @@
 import { firebaseAuth } from '../firebase/config';
 
-const RAW_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const RAW_BASE =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 export const API_BASE_URL = RAW_BASE.replace(/\/+$/, '');
 
 export async function apiRequest(path, options = {}) {

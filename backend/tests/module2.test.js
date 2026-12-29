@@ -77,13 +77,24 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
     throw new Error('Bad token');
   });
 
+  let deletedOrphanUid = null;
   const mockAuthAdmin = {
-    async getUserByEmail() {
+    async getUserByEmail(emailArg) {
+      if (emailArg === 'orphan@example.com' && !deletedOrphanUid) {
+        return { uid: 'orphan-uid-1', email: 'orphan@example.com', customClaims: {} };
+      }
+      if (emailArg === 'active@example.com') {
+        return { uid: 'active-uid-1', email: 'active@example.com', customClaims: {} };
+      }
       const err = new Error('Not found');
       err.code = 'auth/user-not-found';
       throw err;
     },
+    async deleteUser(uidArg) {
+      deletedOrphanUid = uidArg;
+    },
   };
+  await fakeDb.collection('users').doc('active-uid-1').set({ uid: 'active-uid-1', email: 'active@example.com' });
 
   const app = createApp({
     verifyFirebaseToken: mockVerify,
@@ -94,7 +105,11 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
           adminAuthOverride: mockAuthAdmin,
           emailSender: mockEmailSender,
         }),
-      verifyRegistrationOtp: (payload) => verifyRegistrationOtp(payload, { dbOverride: fakeDb }),
+      verifyRegistrationOtp: (payload) =>
+        verifyRegistrationOtp(payload, {
+          dbOverride: fakeDb,
+          adminAuthOverride: mockAuthAdmin,
+        }),
     },
     customerDeps: {
       onboardCustomerAccount: (authCtx, payload) =>
@@ -104,6 +119,38 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
 
   const { baseUrl, close } = await startTestServer(app);
   try {
+    // Active account (Auth + Firestore) blocked from registration OTP -> 409
+    const activeBlocked = await fetch(`${baseUrl}/api/auth/register-otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Active User',
+        email: 'active@example.com',
+        phone: '+91 98765 43210',
+      }),
+    });
+    assert.equal(activeBlocked.status, 409);
+
+    // Orphaned Auth account (deleted from Firestore) can send OTP & cleans up Auth upon verification
+    const orphanOtp = await fetch(`${baseUrl}/api/auth/register-otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Orphan User',
+        email: 'orphan@example.com',
+        phone: '+91 98765 43210',
+      }),
+    });
+    assert.equal(orphanOtp.status, 200);
+    const orphanCode = sentEmails.find((m) => m.to === 'orphan@example.com').text.match(/\b(\d{6})\b/)[1];
+    const orphanVerify = await fetch(`${baseUrl}/api/auth/register-otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'orphan@example.com', otp: orphanCode }),
+    });
+    assert.equal(orphanVerify.status, 200);
+    assert.equal(deletedOrphanUid, 'orphan-uid-1');
+
     // 0. Invalid phone rejected when sending OTP -> 400
     const badPhoneOtp = await fetch(`${baseUrl}/api/auth/register-otp/send`, {
       method: 'POST',
@@ -127,7 +174,7 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
       }),
     });
     assert.equal(sendOtpRes.status, 200);
-    const otpEmail = sentEmails.find((m) => m.subject.includes('OTP'));
+    const otpEmail = sentEmails.find((m) => m.to === 'priya@example.com' && m.subject.includes('OTP'));
     assert.ok(otpEmail);
     const extractedOtp = otpEmail.text.match(/\b(\d{6})\b/)[1];
 
@@ -194,7 +241,7 @@ test('POST /api/customers/onboard persists customer profile and measurements whi
     assert.equal(fakeDb.store.users.get('uid-cust-1').role, 'customer');
     assert.equal(fakeDb.store.users.get('uid-cust-1').phone, '+91 98765 43210');
     assert.equal(fakeDb.store.users.get('uid-cust-1').emailOtpVerified, true);
-    assert.equal(fakeDb.store.email_otps.size, 0);
+    assert.equal(fakeDb.store.email_otps.has('priya@example.com'), false);
     assert.equal(fakeDb.store.measurements.size, 1);
 
     // Welcome email sent once on first onboarding (plus 1 OTP email earlier = 2 total)

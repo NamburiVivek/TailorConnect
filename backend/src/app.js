@@ -80,6 +80,15 @@ export function createApp(options = {}) {
     });
   });
 
+  app.get('/api', (_req, res) => {
+    res.json({
+      success: true,
+      service: 'shape-backend',
+      message: 'SHAPE API is running. Check /api/health',
+      healthEndpoint: '/api/health',
+    });
+  });
+
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', createAuthRouter(tokenMiddleware, options.otpDeps));
   app.use('/api/catalog', createPublicCatalogRouter(options.catalogDeps));

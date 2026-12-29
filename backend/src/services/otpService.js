@@ -42,7 +42,11 @@ export async function sendRegistrationOtp(
     throw new ApiError(400, 'Please enter a valid email address.', 'INVALID_EMAIL');
   }
 
-  // Prevent issuing registration OTP if email is already registered in Firebase Auth
+  const db = dbOverride || getFirestoreDb();
+
+  // Prevent issuing registration OTP if an active non-orphaned account already exists.
+  // If a customer doc was deleted from Firestore (no users/{uid} doc and not admin), allow OTP verification
+  // and clean up the orphaned Firebase Auth record upon verified OTP.
   const authClient = adminAuthOverride || (isFirebaseAdminReady() ? getAdminAuth() : null);
   if (authClient) {
     let existingUser = null;
@@ -54,15 +58,20 @@ export async function sendRegistrationOtp(
       }
     }
     if (existingUser) {
-      throw new ApiError(
-        409,
-        'An account with this email already exists. Please sign in instead.',
-        'EMAIL_ALREADY_EXISTS'
-      );
+      const existingFsUser = await db.collection('users').doc(existingUser.uid).get();
+      const isProtectedAdmin =
+        Boolean(existingUser.customClaims?.admin) ||
+        normalizedEmail === String(env.initialAdminEmail || '').trim().toLowerCase();
+      if (existingFsUser.exists || isProtectedAdmin) {
+        throw new ApiError(
+          409,
+          'An account with this email already exists. Please sign in instead.',
+          'EMAIL_ALREADY_EXISTS'
+        );
+      }
     }
   }
 
-  const db = dbOverride || getFirestoreDb();
   const ref = db.collection('email_otps').doc(normalizedEmail);
   const existingSnap = await ref.get();
   const nowMs = Date.now();
@@ -134,7 +143,7 @@ export async function sendRegistrationOtp(
 
 export async function verifyRegistrationOtp(
   { email, otp },
-  { dbOverride = null } = {}
+  { dbOverride = null, adminAuthOverride = null } = {}
 ) {
   const normalizedEmail = normalizeEmail(email);
   const code = String(otp || '').trim();
@@ -180,6 +189,29 @@ export async function verifyRegistrationOtp(
 
   const verificationToken = crypto.randomUUID();
   const verificationTokenHash = hashValue(normalizedEmail, verificationToken);
+
+  // If an orphaned non-admin Firebase Auth record exists without a Firestore profile doc
+  // (e.g., deleted from Firestore Console), remove it now that email ownership is OTP-verified.
+  const authClient = adminAuthOverride || (isFirebaseAdminReady() ? getAdminAuth() : null);
+  if (authClient) {
+    let existingUser = null;
+    try {
+      existingUser = await authClient.getUserByEmail(normalizedEmail);
+    } catch (err) {
+      if (err?.code && err.code !== 'auth/user-not-found') {
+        throw err;
+      }
+    }
+    if (existingUser) {
+      const existingFsUser = await db.collection('users').doc(existingUser.uid).get();
+      const isProtectedAdmin =
+        Boolean(existingUser.customClaims?.admin) ||
+        normalizedEmail === String(env.initialAdminEmail || '').trim().toLowerCase();
+      if (!existingFsUser.exists && !isProtectedAdmin) {
+        await authClient.deleteUser(existingUser.uid);
+      }
+    }
+  }
 
   await ref.set(
     {
