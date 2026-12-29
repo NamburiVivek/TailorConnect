@@ -1,3 +1,5 @@
+import { firebaseAuth, isFirebaseConfigured } from '../firebase/config';
+import { API_BASE_URL, apiRequest } from './apiClient';
 import {
   INITIAL_ADDRESSES,
   INITIAL_APPOINTMENTS,
@@ -18,6 +20,7 @@ const KEYS = {
 };
 
 function readStore(key, fallback) {
+  if (isFirebaseConfigured) return Array.isArray(fallback) ? [] : fallback;
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
@@ -229,4 +232,285 @@ export function getNotificationPrefs() {
 
 export function saveNotificationPrefs(prefs) {
   return writeStore(KEYS.notifications, prefs);
+}
+
+// ---------------------------------------------------------------------------
+// Backend REST API helpers (active when Firebase Auth / Express API is configured)
+// ---------------------------------------------------------------------------
+
+export async function fetchCustomerProfile() {
+  const res = await apiRequest('/customers/profile');
+  return res.data?.profile || null;
+}
+
+export async function updateCustomerProfileApi(updates) {
+  const res = await apiRequest('/customers/profile', {
+    method: 'PATCH',
+    body: updates,
+  });
+  return res.data?.profile || null;
+}
+
+export async function exportCustomerDataApi() {
+  const res = await apiRequest('/customers/export');
+  return res.data;
+}
+
+export async function requestCustomerDeletionApi() {
+  const res = await apiRequest('/customers/delete-request', { method: 'POST' });
+  return res.data;
+}
+
+export async function fetchMeasurementHistory() {
+  if (!isFirebaseConfigured) return getMeasurementHistory();
+  const res = await apiRequest('/measurements');
+  return res.data?.measurements || [];
+}
+
+export async function createMeasurementApi(entry) {
+  const res = await apiRequest('/measurements', {
+    method: 'POST',
+    body: entry,
+  });
+  return res.data?.measurements || [];
+}
+
+export async function updateMeasurementApi(id, entry) {
+  const res = await apiRequest(`/measurements/${id}`, {
+    method: 'PATCH',
+    body: entry,
+  });
+  return res.data?.measurements || [];
+}
+
+export async function setCurrentMeasurementApi(id) {
+  const res = await apiRequest(`/measurements/${id}/current`, {
+    method: 'PATCH',
+  });
+  return res.data?.measurements || [];
+}
+
+export async function fetchAddresses() {
+  if (!isFirebaseConfigured) return getAddresses();
+  const res = await apiRequest('/addresses');
+  return res.data?.addresses || [];
+}
+
+export async function createAddressApi(addr) {
+  const res = await apiRequest('/addresses', {
+    method: 'POST',
+    body: addr,
+  });
+  return res.data?.address;
+}
+
+export async function updateAddressApi(id, updates) {
+  const res = await apiRequest(`/addresses/${id}`, {
+    method: 'PATCH',
+    body: updates,
+  });
+  return res.data?.address;
+}
+
+export async function deleteAddressApi(id) {
+  const res = await apiRequest(`/addresses/${id}`, {
+    method: 'DELETE',
+  });
+  return res.data;
+}
+
+export async function uploadImageApi(file, purpose = 'reference') {
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('purpose', purpose);
+  const res = await apiRequest('/uploads/image', {
+    method: 'POST',
+    body: formData,
+    isFormData: true,
+  });
+  return res.data;
+}
+
+// ---------------------------------------------------------------------------
+// Module 5 Backend Orders & Quotations API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchCustomerOrders() {
+  if (!isFirebaseConfigured) return getCustomerOrders();
+  const res = await apiRequest('/orders');
+  return res.data?.orders || [];
+}
+
+export async function fetchCustomerOrderById(orderId) {
+  if (!isFirebaseConfigured) {
+    return getCustomerOrders().find((o) => o.id === orderId) || null;
+  }
+  const res = await apiRequest(`/orders/${encodeURIComponent(orderId)}`);
+  return res.data?.order || null;
+}
+
+export async function createCustomerOrderApi(payload) {
+  const res = await apiRequest('/orders', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.order;
+}
+
+export async function addOrderMessageApi(orderId, payload) {
+  const res = await apiRequest(`/orders/${encodeURIComponent(orderId)}/messages`, {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.order;
+}
+
+export async function fetchCustomerQuotationsApi() {
+  if (!isFirebaseConfigured) return [];
+  const res = await apiRequest('/quotations');
+  return res.data?.quotations || [];
+}
+
+export async function requestQuotationApi(payload) {
+  const res = await apiRequest('/quotations/request', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.quotation;
+}
+
+export async function respondQuotationApi(quotationId, payload) {
+  const res = await apiRequest(`/quotations/${encodeURIComponent(quotationId)}/respond`, {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.quotation;
+}
+
+// ---------------------------------------------------------------------------
+// Module 6 Backend Appointments & Slot Availability API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchAppointmentsApi() {
+  if (!isFirebaseConfigured) return getAppointments();
+  const res = await apiRequest('/appointments');
+  return res.data?.appointments || [];
+}
+
+export async function fetchAvailabilityRulesApi() {
+  if (!isFirebaseConfigured) return null;
+  const res = await apiRequest('/appointments/availability');
+  return res.data?.availability || null;
+}
+
+export async function fetchAvailableSlotsApi(dateIso) {
+  if (!isFirebaseConfigured) return null;
+  const res = await apiRequest(`/appointments/slots?date=${encodeURIComponent(dateIso)}`);
+  return res.data;
+}
+
+export async function createAppointmentApi(payload) {
+  const res = await apiRequest('/appointments', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.appointment;
+}
+
+export async function updateAppointmentApi(id, updates) {
+  const res = await apiRequest(`/appointments/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: updates,
+  });
+  return res.data?.appointment;
+}
+
+// ---------------------------------------------------------------------------
+// Module 7 Backend Payments, Razorpay & Invoices API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchPaymentsApi() {
+  if (!isFirebaseConfigured) return getTransactions();
+  const res = await apiRequest('/payments');
+  return res.data?.transactions || [];
+}
+
+export async function validateCouponApi(code, baseAmount) {
+  const res = await apiRequest('/payments/validate-coupon', {
+    method: 'POST',
+    body: { code, baseAmount },
+  });
+  return res.data;
+}
+
+export async function createPaymentOrderApi(payload) {
+  const res = await apiRequest('/payments/create-order', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data;
+}
+
+export async function verifyPaymentApi(payload) {
+  const res = await apiRequest('/payments/verify', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data;
+}
+
+export async function markPaymentFailedApi(paymentRecordId, reason) {
+  const res = await apiRequest('/payments/mark-failed', {
+    method: 'POST',
+    body: { paymentRecordId, reason },
+  });
+  return res.data?.payment;
+}
+
+export async function downloadInvoicePdfApi(paymentOrInvoiceId) {
+  const token = firebaseAuth?.currentUser ? await firebaseAuth.currentUser.getIdToken() : '';
+  const response = await fetch(
+    `${API_BASE_URL}/payments/${encodeURIComponent(paymentOrInvoiceId)}/invoice-pdf`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Could not download PDF invoice.');
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `SHAPE-${paymentOrInvoiceId}.pdf`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function fetchSavedMethodsApi() {
+  if (!isFirebaseConfigured) return getSavedPaymentMethods();
+  const res = await apiRequest('/payments/methods');
+  return res.data?.methods || [];
+}
+
+export async function addSavedMethodApi(payload) {
+  const res = await apiRequest('/payments/methods', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.methods || [];
+}
+
+export async function setDefaultMethodApi(id) {
+  const res = await apiRequest(`/payments/methods/${encodeURIComponent(id)}/default`, {
+    method: 'PATCH',
+  });
+  return res.data?.methods || [];
+}
+
+export async function deleteSavedMethodApi(id) {
+  const res = await apiRequest(`/payments/methods/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  return res.data?.methods || [];
 }

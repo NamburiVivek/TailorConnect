@@ -1,13 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Edit3, Plus, Sparkles, X } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
 import { GARMENT_CATEGORIES } from '../../constants/tailoring';
+import { useAuth } from '../../context/AuthContext';
 import {
+  createAdminFabricApi,
+  createAdminProductApi,
+  duplicateAdminProductApi,
+  fetchAdminFabricsApi,
+  fetchAdminProductsApi,
   getAdminFabrics,
   getAdminProducts,
   saveAdminFabrics,
   saveAdminProducts,
+  updateAdminFabricApi,
+  updateAdminProductApi,
 } from '../../services/adminService';
+import { uploadImageApi } from '../../services/customerService';
 
 const CUSTOMISATION_KEYS = [
   'Neckline / Collar',
@@ -24,11 +33,19 @@ const CUSTOMISATION_KEYS = [
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Custom'];
 
 export function AdminProductsPage() {
-  const [products, setProducts] = useState(() => getAdminProducts());
-  const allFabrics = useMemo(() => getAdminFabrics(), []);
+  const { isFirebaseMode } = useAuth();
+  const [products, setProducts] = useState(() => (isFirebaseMode ? [] : getAdminProducts()));
+  const [allFabrics, setAllFabrics] = useState(() => (isFirebaseMode ? [] : getAdminFabrics()));
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [uploadingImg, setUploadingImg] = useState(false);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminProductsApi().then(setProducts).catch(() => {});
+    fetchAdminFabricsApi().then(setAllFabrics).catch(() => {});
+  }, [isFirebaseMode]);
 
   const [form, setForm] = useState({
     title: '',
@@ -48,17 +65,29 @@ export function AdminProductsPage() {
     (p) => categoryFilter === 'All' || p.category === categoryFilter
   );
 
-  const togglePublish = (id) => {
+  const togglePublish = async (id) => {
+    const target = products.find((p) => p.id === id);
+    const nextStatus = target?.status === 'Active' ? 'Draft' : 'Active';
+    if (isFirebaseMode) {
+      const updated = await updateAdminProductApi(id, { status: nextStatus });
+      setProducts(products.map((p) => (p.id === id ? updated : p)));
+      return;
+    }
     setProducts(
       saveAdminProducts(
         products.map((p) =>
-          p.id === id ? { ...p, status: p.status === 'Active' ? 'Draft' : 'Active' } : p
+          p.id === id ? { ...p, status: nextStatus } : p
         )
       )
     );
   };
 
-  const handleDuplicate = (prod) => {
+  const handleDuplicate = async (prod) => {
+    if (isFirebaseMode) {
+      const copy = await duplicateAdminProductApi(prod.id);
+      setProducts([copy, ...products]);
+      return;
+    }
     const copy = {
       ...prod,
       id: `des-${Date.now()}`,
@@ -114,13 +143,31 @@ export function AdminProductsPage() {
     });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const payload = {
       ...form,
       price: Number(form.price) || 0,
       fabric: form.linkedFabrics[0] || form.fabric,
     };
+
+    if (isFirebaseMode) {
+      if (editingId) {
+        const updated = await updateAdminProductApi(editingId, payload);
+        setProducts(products.map((p) => (p.id === editingId ? updated : p)));
+      } else {
+        const created = await createAdminProductApi({
+          ...payload,
+          occasion: 'Custom',
+          colour: 'Midnight Navy',
+          status: 'Active',
+          swatch: 'from-[#071D2E] via-[#123650] to-[#00131E]',
+        });
+        setProducts([created, ...products]);
+      }
+      setModalOpen(false);
+      return;
+    }
 
     if (editingId) {
       setProducts(
@@ -300,6 +347,45 @@ export function AdminProductsPage() {
                 />
               </label>
 
+              {isFirebaseMode ? (
+                <div>
+                  <span className="mb-1.5 block font-semibold text-navy/80">
+                    Product Image (Cloudinary)
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex cursor-pointer items-center rounded-xl border border-sand bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:border-bronze">
+                      {uploadingImg ? 'Uploading...' : 'Upload Image'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        disabled={uploadingImg}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingImg(true);
+                          try {
+                            const asset = await uploadImageApi(file, 'product');
+                            setForm((prev) => ({
+                              ...prev,
+                              imageUrl: asset.url,
+                              imagePublicId: asset.publicId,
+                            }));
+                          } finally {
+                            setUploadingImg(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    {form.imageUrl ? (
+                      <span className="truncate text-[11px] text-status-completed-text">
+                        Image attached
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
               {/* Sizes */}
               <div>
                 <p className="mb-1.5 font-semibold text-navy/80">Available Sizes</p>
@@ -403,7 +489,8 @@ export function AdminProductsPage() {
 }
 
 export function AdminFabricsPage() {
-  const [fabrics, setFabrics] = useState(() => getAdminFabrics());
+  const { isFirebaseMode } = useAuth();
+  const [fabrics, setFabrics] = useState(() => (isFirebaseMode ? [] : getAdminFabrics()));
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -413,20 +500,46 @@ export function AdminFabricsPage() {
     weight: '150 GSM',
   });
 
-  const toggleAvailability = (id) => {
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminFabricsApi().then(setFabrics).catch(() => {});
+  }, [isFirebaseMode]);
+
+  const toggleAvailability = async (id) => {
+    const target = fabrics.find((f) => f.id === id);
+    const nextAvail = target?.availability === 'In Stock' ? 'Limited' : 'In Stock';
+    if (isFirebaseMode) {
+      const updated = await updateAdminFabricApi(id, { availability: nextAvail });
+      setFabrics(fabrics.map((f) => (f.id === id ? updated : f)));
+      return;
+    }
     setFabrics(
       saveAdminFabrics(
         fabrics.map((f) =>
           f.id === id
-            ? { ...f, availability: f.availability === 'In Stock' ? 'Limited' : 'In Stock' }
+            ? { ...f, availability: nextAvail }
             : f
         )
       )
     );
   };
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      const created = await createAdminFabricApi({
+        ...form,
+        pricePerMeter: Number(form.pricePerMeter) || 0,
+        availability: 'In Stock',
+        colours: [{ name: 'Midnight Navy', hex: '#0C2338' }],
+        compatibleGarments: ['Suits & Blazers', 'Tailored Shirts'],
+        care: 'Dry clean recommended',
+      });
+      setFabrics([created, ...fabrics]);
+      setAddOpen(false);
+      setForm({ ...form, name: '' });
+      return;
+    }
     const created = {
       id: `fab-${Date.now()}`,
       ...form,

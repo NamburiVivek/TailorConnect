@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -9,11 +9,15 @@ import {
   X,
 } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import {
   addStockMovement,
+  createAdminInventoryItemApi,
   exportCsvRows,
+  fetchAdminInventoryApi,
   getInventory,
   getStockMovements,
+  recordInventoryMovementApi,
   saveInventory,
 } from '../../services/adminService';
 
@@ -21,8 +25,20 @@ const INV_CATEGORIES = ['All', 'Fabrics', 'Accessories', 'Trims & Embellishments
 const LOCATIONS = ['Main Studio Store', 'Cutting Floor', 'Bridal Embroidery Desk'];
 
 export function AdminInventoryPage() {
-  const [items, setItems] = useState(() => getInventory());
-  const [movements, setMovements] = useState(() => getStockMovements());
+  const { isFirebaseMode } = useAuth();
+  const [items, setItems] = useState(() => (isFirebaseMode ? [] : getInventory()));
+  const [movements, setMovements] = useState(() => (isFirebaseMode ? [] : getStockMovements()));
+  const [invError, setInvError] = useState('');
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminInventoryApi()
+      .then((data) => {
+        setItems(data.items || []);
+        setMovements(data.movements || []);
+      })
+      .catch(() => {});
+  }, [isFirebaseMode]);
   const [viewTab, setViewTab] = useState('stock'); // 'stock' | 'movements' | 'reports'
   const [category, setCategory] = useState('All');
 
@@ -72,11 +88,29 @@ export function AdminInventoryPage() {
     setStockModal({ mode, item });
   };
 
-  const handleStockUpdate = (e) => {
+  const handleStockUpdate = async (e) => {
     e.preventDefault();
     if (!stockModal) return;
     const { mode, item } = stockModal;
     const val = Math.max(0, Number(deltaQty) || 0);
+    setInvError('');
+
+    if (isFirebaseMode) {
+      try {
+        const res = await recordInventoryMovementApi(item.id, {
+          mode,
+          deltaQty: val,
+          reference: `${referenceNote.trim()}${invoiceFileName ? ` (${invoiceFileName})` : ''}`,
+          targetLocation,
+        });
+        setItems(items.map((row) => (row.id === item.id ? res.item : row)));
+        setMovements([res.movement, ...movements]);
+        setStockModal(null);
+      } catch (err) {
+        setInvError(err.message || 'Stock update failed.');
+      }
+      return;
+    }
 
     let updatedQty = item.quantity;
     let qtyLabel = '';
@@ -132,8 +166,29 @@ export function AdminInventoryPage() {
     setStockModal(null);
   };
 
-  const handleAddItem = (e) => {
+  const handleAddItem = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      const created = await createAdminInventoryItemApi({
+        ...newItem,
+        quantity: Number(newItem.quantity) || 0,
+        reorderLevel: Number(newItem.reorderLevel) || 0,
+        unitPrice: Number(newItem.unitPrice) || 0,
+        location: LOCATIONS[0],
+      });
+      setItems([created, ...items]);
+      setAddOpen(false);
+      setNewItem({
+        name: '',
+        category: 'Fabrics',
+        unit: 'meters',
+        quantity: 10,
+        reorderLevel: 8,
+        unitPrice: 1200,
+        supplier: '',
+      });
+      return;
+    }
     const created = {
       id: `INV-${Math.floor(100 + Math.random() * 899)}`,
       ...newItem,
@@ -466,6 +521,11 @@ export function AdminInventoryPage() {
               </button>
             </div>
             <form onSubmit={handleStockUpdate} className="mt-4 space-y-3.5">
+              {invError ? (
+                <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled p-2.5 text-xs font-medium text-status-cancelled-text">
+                  {invError}
+                </div>
+              ) : null}
               <p className="text-xs font-semibold text-bronze">{stockModal.item.name}</p>
               <Input
                 label={

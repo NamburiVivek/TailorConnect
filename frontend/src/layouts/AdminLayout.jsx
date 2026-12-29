@@ -23,7 +23,14 @@ import {
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
-import { getAdminCustomers, getAdminOrders, getAdminProducts } from '../services/adminService';
+import {
+  fetchAdminCustomersApi,
+  fetchAdminOrdersApi,
+  fetchAdminProductsApi,
+  getAdminCustomers,
+  getAdminOrders,
+  getAdminProducts,
+} from '../services/adminService';
 
 const ADMIN_SIDEBAR = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
@@ -46,23 +53,36 @@ export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const { user, logout } = useAuth();
+  const { user, logout, isFirebaseMode } = useAuth();
   const navigate = useNavigate();
+  const [liveOrders, setLiveOrders] = useState([]);
+  const [liveCustomers, setLiveCustomers] = useState([]);
+  const [liveProducts, setLiveProducts] = useState([]);
+
+  useEffect(() => {
+    if (!isFirebaseMode || !searchFocused) return;
+    fetchAdminOrdersApi().then(setLiveOrders).catch(() => {});
+    fetchAdminCustomersApi().then(setLiveCustomers).catch(() => {});
+    fetchAdminProductsApi().then(setLiveProducts).catch(() => {});
+  }, [isFirebaseMode, searchFocused]);
 
   const globalHits = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    const orders = getAdminOrders()
+    const sourceOrders = isFirebaseMode ? liveOrders : getAdminOrders();
+    const sourceCustomers = isFirebaseMode ? liveCustomers : getAdminCustomers();
+    const sourceProducts = isFirebaseMode ? liveProducts : getAdminProducts();
+    const orders = sourceOrders
       .filter((o) => o.id.toLowerCase().includes(q) || o.garment.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q))
       .map((o) => ({ id: o.id, title: `#${o.id} — ${o.garment}`, tag: 'Order', to: '/admin/orders' }));
-    const customers = getAdminCustomers()
+    const customers = sourceCustomers
       .filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q))
       .map((c) => ({ id: c.id, title: c.name, tag: 'Customer', to: '/admin/customers' }));
-    const products = getAdminProducts()
+    const products = sourceProducts
       .filter((p) => p.title.toLowerCase().includes(q))
       .map((p) => ({ id: p.id, title: p.title, tag: 'Design', to: '/admin/products' }));
     return [...orders, ...customers, ...products].slice(0, 6);
-  }, [searchQuery]);
+  }, [searchQuery, isFirebaseMode, liveOrders, liveCustomers, liveProducts]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -76,8 +96,8 @@ export function AdminLayout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/admin/login');
   };
 

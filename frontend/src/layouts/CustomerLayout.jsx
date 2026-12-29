@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -17,8 +17,8 @@ import {
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
-import { getDesignGallery } from '../services/catalogService';
-import { getCustomerOrders } from '../services/customerService';
+import { fetchPublicProducts, getDesignGallery } from '../services/catalogService';
+import { fetchCustomerOrders, getCustomerOrders } from '../services/customerService';
 
 const TOP_LINKS = [
   { label: 'Home', to: '/' },
@@ -42,23 +42,33 @@ export function CustomerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const { user, logout } = useAuth();
+  const { user, logout, isFirebaseMode } = useAuth();
   const navigate = useNavigate();
+  const [liveOrders, setLiveOrders] = useState([]);
+  const [liveDesigns, setLiveDesigns] = useState([]);
+
+  useEffect(() => {
+    if (!isFirebaseMode || !searchOpen) return;
+    fetchCustomerOrders().then(setLiveOrders).catch(() => {});
+    fetchPublicProducts().then(setLiveDesigns).catch(() => {});
+  }, [isFirebaseMode, searchOpen]);
 
   const searchHits = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const orders = getCustomerOrders()
+    const sourceOrders = isFirebaseMode ? liveOrders : getCustomerOrders();
+    const sourceDesigns = isFirebaseMode ? liveDesigns : getDesignGallery();
+    const orders = sourceOrders
       .filter((o) => o.id.toLowerCase().includes(q) || o.garmentName.toLowerCase().includes(q))
       .map((o) => ({ id: o.id, title: `#${o.id} — ${o.garmentName}`, type: 'My Order', to: `/account/orders/${o.id}` }));
-    const designs = getDesignGallery()
+    const designs = sourceDesigns
       .filter((d) => d.title.toLowerCase().includes(q))
       .map((d) => ({ id: d.id, title: d.title, type: 'Design', to: '/design-gallery' }));
     return [...orders, ...designs].slice(0, 6);
-  }, [query]);
+  }, [query, isFirebaseMode, liveOrders, liveDesigns]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 

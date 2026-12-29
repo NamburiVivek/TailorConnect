@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Download,
@@ -10,11 +10,16 @@ import {
 } from 'lucide-react';
 import { Button, Card, Eyebrow, Input, StatusChip } from '../../components/ui';
 import { ADMIN_ORDER_STATUSES, GARMENT_CATEGORIES } from '../../constants/tailoring';
+import { useAuth } from '../../context/AuthContext';
 import {
+  bulkAdvanceAdminOrdersApi,
+  createAdminOrderApi,
   exportCsvRows,
+  fetchAdminOrdersApi,
   getAdminCustomers,
   getAdminOrders,
   saveAdminOrders,
+  updateAdminOrderApi,
 } from '../../services/adminService';
 
 const ORDER_TABS = [
@@ -29,23 +34,30 @@ const ORDER_TABS = [
 const PIPELINE_STEPS = ['pending', 'cutting', 'stitching', 'finishing', 'quality_check', 'completed'];
 
 export function AdminOrdersPage() {
-  const [orders, setOrders] = useState(() => getAdminOrders());
+  const { isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getAdminOrders()));
   const customers = useMemo(() => getAdminCustomers(), []);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminOrdersApi().then(setOrders).catch(() => {});
+  }, [isFirebaseMode]);
 
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
+  const [agreedPriceInput, setAgreedPriceInput] = useState('');
   const [drawerTab, setDrawerTab] = useState('Overview');
   const [createOpen, setCreateOpen] = useState(false);
 
   const [newOrder, setNewOrder] = useState({
-    customerName: customers[0]?.name || 'Walk-in Client',
+    customerName: '',
     garment: '',
     category: GARMENT_CATEGORIES[0].name,
     fabric: 'Super 120s Wool',
     amount: 12500,
-    dueDate: '2026-12-28',
+    dueDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
     isWalkIn: true,
     internalNotes: '',
   });
@@ -69,10 +81,56 @@ export function AdminOrdersPage() {
     });
   }, [orders, tab, query]);
 
-  const updateOrderStatus = (id, status) => {
+  const updateOrderStatus = async (id, status) => {
+    if (isFirebaseMode) {
+      const updated = await updateAdminOrderApi(id, { status });
+      setOrders(orders.map((o) => (o.id === id ? updated : o)));
+      if (activeOrder?.id === id) setActiveOrder(updated);
+      return;
+    }
     const next = orders.map((o) => (o.id === id ? { ...o, status } : o));
     setOrders(saveAdminOrders(next));
     if (activeOrder?.id === id) setActiveOrder({ ...activeOrder, status });
+  };
+
+  const handleConfirmOrderAndRequestPayment = async (e) => {
+    e?.preventDefault?.();
+    if (!activeOrder) return;
+    const agreedTotal = Math.max(
+      0,
+      Number(agreedPriceInput || activeOrder.agreedTotal || activeOrder.amount) || 0
+    );
+    if (isFirebaseMode) {
+      const updated = await updateAdminOrderApi(activeOrder.id, {
+        agreedTotal,
+        confirmOrder: true,
+      });
+      setOrders(orders.map((o) => (o.id === activeOrder.id ? updated : o)));
+      setActiveOrder(updated);
+      return;
+    }
+    const next = orders.map((o) =>
+      o.id === activeOrder.id
+        ? {
+            ...o,
+            amount: agreedTotal,
+            price: agreedTotal,
+            negotiationStatus: 'Awaiting Payment',
+          }
+        : o
+    );
+    setOrders(saveAdminOrders(next));
+    setActiveOrder({
+      ...activeOrder,
+      amount: agreedTotal,
+      price: agreedTotal,
+      negotiationStatus: 'Awaiting Payment',
+    });
+  };
+
+  const handleUpdateAgreedPrice = async (e) => {
+    e.preventDefault();
+    await handleConfirmOrderAndRequestPayment(e);
   };
 
   const toggleSelect = (id) => {
@@ -81,8 +139,14 @@ export function AdminOrdersPage() {
     );
   };
 
-  const handleBulkAdvance = () => {
+  const handleBulkAdvance = async () => {
     if (selectedIds.length === 0) return;
+    if (isFirebaseMode) {
+      await bulkAdvanceAdminOrdersApi(selectedIds);
+      setOrders(await fetchAdminOrdersApi());
+      setSelectedIds([]);
+      return;
+    }
     const next = orders.map((o) => {
       if (!selectedIds.includes(o.id)) return o;
       const idx = PIPELINE_STEPS.indexOf(o.status);
@@ -93,8 +157,24 @@ export function AdminOrdersPage() {
     setSelectedIds([]);
   };
 
-  const handleCreateOrder = (e) => {
+  const handleCreateOrder = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      const created = await createAdminOrderApi({
+        customerName: newOrder.customerName.trim() || 'Walk-in Client',
+        garment: newOrder.garment.trim() || newOrder.category,
+        category: newOrder.category,
+        fabric: newOrder.fabric,
+        amount: Number(newOrder.amount) || 0,
+        dueDate: newOrder.dueDate,
+        isWalkIn: newOrder.isWalkIn,
+        internalNotes: newOrder.internalNotes,
+      });
+      setOrders([created, ...orders]);
+      setCreateOpen(false);
+      setNewOrder({ ...newOrder, garment: '', internalNotes: '' });
+      return;
+    }
     const created = {
       id: `TS${Math.floor(2030 + Math.random() * 899)}`,
       customerId: 'WALK-IN',
@@ -245,7 +325,8 @@ export function AdminOrdersPage() {
                   ₹{order.amount.toLocaleString('en-IN')}
                 </span>
                 <span className="ml-2 text-bronze">
-                  (Paid ₹{order.paid.toLocaleString('en-IN')})
+                  (Paid ₹{order.paid.toLocaleString('en-IN')}
+                  {order.negotiationStatus ? ` • ${order.negotiationStatus}` : ''})
                 </span>
               </div>
               <Button
@@ -253,6 +334,7 @@ export function AdminOrdersPage() {
                 size="sm"
                 onClick={() => {
                   setActiveOrder(order);
+                  setAgreedPriceInput(String(order.agreedTotal ?? order.amount ?? 0));
                   setDrawerTab('Overview');
                 }}
               >
@@ -314,6 +396,11 @@ export function AdminOrdersPage() {
                 </td>
                 <td className="px-4 py-3.5">
                   <StatusChip status={order.status} />
+                  {order.negotiationStatus ? (
+                    <p className="mt-1 text-[10px] font-semibold text-bronze">
+                      {order.negotiationStatus}
+                    </p>
+                  ) : null}
                 </td>
                 <td className="px-4 py-3.5 text-navy/75">{order.displayDue}</td>
                 <td className="px-4 py-3.5 text-right">
@@ -322,6 +409,7 @@ export function AdminOrdersPage() {
                     size="sm"
                     onClick={() => {
                       setActiveOrder(order);
+                      setAgreedPriceInput(String(order.agreedTotal ?? order.amount ?? 0));
                       setDrawerTab('Overview');
                     }}
                   >
@@ -397,9 +485,57 @@ export function AdminOrdersPage() {
                     </div>
                   </div>
                   <div className="rounded-xl border border-sand/70 bg-cream-light p-3">
+                    <span className="font-semibold text-bronze">Order &amp; Payment Flow:</span>
+                    <p className="mt-1 font-semibold text-navy">
+                      {activeOrder.negotiationStatus || 'Pending Review'} •{' '}
+                      {activeOrder.paymentStatus || (activeOrder.paid > 0 ? 'Paid' : 'Unpaid')}
+                    </p>
+                    {['Pending Review', 'Under Discussion', 'Awaiting Customer Approval'].includes(
+                      activeOrder.negotiationStatus || 'Pending Review'
+                    ) ? (
+                      <form
+                        onSubmit={handleConfirmOrderAndRequestPayment}
+                        className="mt-3 space-y-2 border-t border-sand/70 pt-3"
+                      >
+                        <Input
+                          label="Confirmed Order Price (₹)"
+                          type="number"
+                          value={agreedPriceInput}
+                          onChange={(e) => setAgreedPriceInput(e.target.value)}
+                          required
+                        />
+                        <Button type="submit" variant="gold" size="sm">
+                          <Check className="h-3.5 w-3.5" /> Confirm Order &amp; Request Payment
+                        </Button>
+                      </form>
+                    ) : activeOrder.negotiationStatus === 'Awaiting Payment' ? (
+                      <p className="mt-1 text-[11px] text-bronze">
+                        Order confirmed by studio. Waiting for customer to complete payment before confirming order.
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="rounded-xl border border-sand/70 bg-cream-light p-3">
                     <span className="font-semibold text-bronze">Internal Tailor Notes:</span>
                     <p className="mt-1 text-navy/80">{activeOrder.internalNotes || 'None'}</p>
                   </div>
+                  {activeOrder.referenceImages?.length ? (
+                    <div>
+                      <span className="font-semibold text-navy/70">Customer Reference Images</span>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {activeOrder.referenceImages.map((img, i) => (
+                          <a
+                            key={`${img.url}-${i}`}
+                            href={img.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block h-14 w-14 overflow-hidden rounded-lg border border-sand"
+                          >
+                            <img src={img.url} alt={img.name || 'Ref'} className="h-full w-full object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap gap-2 pt-2">
                     <Button variant="outline" size="sm" onClick={() => window.print()}>
                       <Printer className="h-3.5 w-3.5" /> Print Job Sheet
@@ -434,6 +570,15 @@ export function AdminOrdersPage() {
               {drawerTab === 'Production' ? (
                 <Card className="space-y-4">
                   <p className="font-semibold text-navy">Update Production Stage</p>
+                  {activeOrder.paid <= 0 &&
+                  !activeOrder.isWalkIn &&
+                  ['Pending Review', 'Awaiting Payment', 'Under Discussion', 'Awaiting Customer Approval'].includes(
+                    activeOrder.negotiationStatus || 'Pending Review'
+                  ) ? (
+                    <div className="rounded-xl border border-[#F3C878] bg-status-stitching/60 px-3 py-2 text-[11px] font-semibold text-status-stitching-text">
+                      Customer payment has not been received yet ({activeOrder.negotiationStatus || 'Pending Review'}). Once paid, the order status will automatically become Confirmed.
+                    </div>
+                  ) : null}
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {PIPELINE_STEPS.map((st) => (
                       <button
@@ -474,6 +619,17 @@ export function AdminOrdersPage() {
                       ₹{Math.max(0, activeOrder.amount - activeOrder.paid).toLocaleString('en-IN')}
                     </span>
                   </div>
+                  <form onSubmit={handleUpdateAgreedPrice} className="mt-3 space-y-2 border-t border-sand pt-3">
+                    <Input
+                      label="Update Agreed Final Price (₹)"
+                      type="number"
+                      value={agreedPriceInput}
+                      onChange={(e) => setAgreedPriceInput(e.target.value)}
+                    />
+                    <Button type="submit" variant="primary" size="sm">
+                      Confirm Order &amp; Save Price for Payment
+                    </Button>
+                  </form>
                 </Card>
               ) : null}
             </div>

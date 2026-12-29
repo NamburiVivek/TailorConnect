@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
@@ -12,9 +13,13 @@ import {
 import { Link } from 'react-router-dom';
 import heroTailorImg from '../../assets/hero-tailor.jpg';
 import { Button, Card, OrderTracker, StatusChip } from '../../components/ui';
-import { mapAdminStatusToCustomer } from '../../constants/tailoring';
+import { isOrderPayable, mapAdminStatusToCustomer } from '../../constants/tailoring';
 import { useAuth } from '../../context/AuthContext';
 import {
+  fetchAddresses,
+  fetchAppointmentsApi,
+  fetchCustomerOrders,
+  fetchMeasurementHistory,
   getAddresses,
   getAppointments,
   getCustomerOrders,
@@ -30,11 +35,23 @@ const QUICK_ACTIONS = [
 ];
 
 export function CustomerDashboardPage() {
-  const { user } = useAuth();
-  const orders = getCustomerOrders();
-  const measurements = getMeasurementHistory();
-  const appointments = getAppointments();
-  const addresses = getAddresses();
+  const { user, isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getCustomerOrders()));
+  const [measurements, setMeasurements] = useState(() =>
+    isFirebaseMode ? [] : getMeasurementHistory()
+  );
+  const [appointments, setAppointments] = useState(() =>
+    isFirebaseMode ? [] : getAppointments()
+  );
+  const [addresses, setAddresses] = useState(() => (isFirebaseMode ? [] : getAddresses()));
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchCustomerOrders().then(setOrders).catch(() => {});
+    fetchMeasurementHistory().then(setMeasurements).catch(() => {});
+    fetchAppointmentsApi().then(setAppointments).catch(() => {});
+    fetchAddresses().then(setAddresses).catch(() => {});
+  }, [isFirebaseMode]);
 
   const hasMeasurements = Boolean(user?.measurements) || measurements.length > 0;
   const hasStyle = Boolean(user?.stylePreferences?.styles?.length);
@@ -43,11 +60,12 @@ export function CustomerDashboardPage() {
   const completeness =
     25 + (hasStyle ? 25 : 0) + (hasMeasurements ? 25 : 0) + (hasProfileDetails ? 25 : 0);
 
-  const nextAppointment = appointments.find((a) => a.status === 'Upcoming');
-  const outstandingTotal = orders.reduce(
-    (sum, o) => sum + Math.max(0, o.price - o.paidAmount),
-    0
+  const nextAppointment = appointments.find((a) =>
+    ['Upcoming', 'Pending Confirmation', 'Confirmed'].includes(a.status)
   );
+  const outstandingTotal = orders
+    .filter((o) => isOrderPayable(o))
+    .reduce((sum, o) => sum + Math.max(0, o.price - o.paidAmount), 0);
 
   return (
     <div className="space-y-6">
@@ -114,7 +132,10 @@ export function CustomerDashboardPage() {
 
           <div className="mt-4 divide-y divide-sand/60">
             {orders.slice(0, 2).map((order) => {
-              const customerView = mapAdminStatusToCustomer(order.adminStatus);
+              const customerView = mapAdminStatusToCustomer(
+                order.adminStatus,
+                order.negotiationStatus
+              );
               return (
                 <div
                   key={order.id}
@@ -138,7 +159,10 @@ export function CustomerDashboardPage() {
                       </div>
                       <StatusChip status={order.adminStatus} label={customerView.badgeLabel} />
                     </div>
-                    <OrderTracker adminStatus={order.adminStatus} />
+                    <OrderTracker
+                      adminStatus={order.adminStatus}
+                      negotiationStatus={order.negotiationStatus}
+                    />
                   </div>
                 </div>
               );

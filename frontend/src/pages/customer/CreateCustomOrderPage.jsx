@@ -1,42 +1,173 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Check, FileText, Ruler, Scissors } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Check, FileText, Image as ImageIcon, Ruler, Scissors, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { submitCustomerQuotationRequest } from '../../services/adminService';
-import { getCollections, getDesignGallery, getFabrics } from '../../services/catalogService';
-import { createCustomerOrder, getMeasurementHistory } from '../../services/customerService';
+import {
+  fetchPublicCategories,
+  fetchPublicFabrics,
+  fetchPublicProducts,
+  getCollections,
+  getDesignGallery,
+  getFabrics,
+} from '../../services/catalogService';
+import {
+  createCustomerOrder,
+  createCustomerOrderApi,
+  fetchMeasurementHistory,
+  getMeasurementHistory,
+  requestQuotationApi,
+  uploadImageApi,
+} from '../../services/customerService';
 
 export function CreateCustomOrderPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const collections = useMemo(() => getCollections(), []);
-  const designs = useMemo(() => getDesignGallery(), []);
-  const fabrics = useMemo(() => getFabrics(), []);
-  const latestMeasurement = useMemo(() => {
+  const { user, isFirebaseMode } = useAuth();
+  const [collections, setCollections] = useState(() => (isFirebaseMode ? [] : getCollections()));
+  const [designs, setDesigns] = useState(() => (isFirebaseMode ? [] : getDesignGallery()));
+  const [fabrics, setFabrics] = useState(() => (isFirebaseMode ? [] : getFabrics()));
+  const [latestMeasurement, setLatestMeasurement] = useState(() => {
+    if (isFirebaseMode) return null;
     const list = getMeasurementHistory();
     return list.find((m) => m.isCurrent) || list[0] || null;
-  }, []);
+  });
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPublicCategories()
+      .then((list) => {
+        setCollections(list);
+        if (list[0]) setCategory((prev) => prev || list[0].name);
+      })
+      .catch(() => {});
+    fetchPublicProducts()
+      .then((list) => {
+        setDesigns(list);
+        if (list[0]) setDesignId((prev) => prev || list[0].id);
+      })
+      .catch(() => {});
+    fetchPublicFabrics()
+      .then((list) => {
+        setFabrics(list);
+        if (list[0]) setFabricId((prev) => prev || list[0].id);
+      })
+      .catch(() => {});
+    fetchMeasurementHistory()
+      .then((list) => {
+        setLatestMeasurement(list.find((m) => m.isCurrent) || list[0] || null);
+      })
+      .catch(() => {});
+  }, [isFirebaseMode]);
 
   const [submitMode, setSubmitMode] = useState('order'); // 'order' | 'quote'
   const [quoteSent, setQuoteSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploadingRef, setUploadingRef] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [referenceImages, setReferenceImages] = useState([]);
 
-  const [category, setCategory] = useState(collections[0].name);
-  const [designId, setDesignId] = useState(designs[0].id);
-  const [fabricId, setFabricId] = useState(fabrics[0].id);
+  const [category, setCategory] = useState(() => collections[0]?.name || '');
+  const [designId, setDesignId] = useState(() => designs[0]?.id || '');
+  const [fabricId, setFabricId] = useState(() => fabrics[0]?.id || '');
   const [fit, setFit] = useState('Regular Fit');
   const [occasion, setOccasion] = useState('Formal');
   const [deliveryDate, setDeliveryDate] = useState('Within 14 Days');
   const [notes, setNotes] = useState('');
 
-  const selectedCollection = collections.find((c) => c.name === category) || collections[0];
-  const selectedDesign = designs.find((d) => d.id === designId) || designs[0];
-  const selectedFabric = fabrics.find((f) => f.id === fabricId) || fabrics[0];
+  const selectedCollection =
+    collections.find((c) => c.name === category) || collections[0] || { name: category || 'Bespoke', startingPrice: 0 };
+  const selectedDesign =
+    designs.find((d) => d.id === designId) || designs[0] || { id: '', title: category || 'Custom Garment' };
+  const selectedFabric =
+    fabrics.find((f) => f.id === fabricId) || fabrics[0] || { id: '', name: 'Selected Fabric', pricePerMeter: 0 };
 
-  const estimatedTotal = selectedCollection.startingPrice + selectedFabric.pricePerMeter * 2;
+  const estimatedTotal = (Number(selectedCollection.startingPrice) || 0) + (Number(selectedFabric.pricePerMeter) || 0) * 2;
 
-  const handleSubmit = (e) => {
+  const handleReferenceUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg('');
+    if (!isFirebaseMode) {
+      setReferenceImages((prev) => [
+        ...prev.slice(0, 4),
+        { url: URL.createObjectURL(file), name: file.name },
+      ]);
+      return;
+    }
+    setUploadingRef(true);
+    try {
+      const asset = await uploadImageApi(file, 'reference');
+      setReferenceImages((prev) => [
+        ...prev.slice(0, 4),
+        { url: asset.url, publicId: asset.publicId, name: file.name },
+      ]);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not upload reference image.');
+    } finally {
+      setUploadingRef(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
+
+    const measurementSnapshot = latestMeasurement
+      ? {
+          chest: `${latestMeasurement.chest} ${latestMeasurement.unit}`,
+          waist: `${latestMeasurement.waist} ${latestMeasurement.unit}`,
+          hips: `${latestMeasurement.hips} ${latestMeasurement.unit}`,
+          shoulder: `${latestMeasurement.shoulder} ${latestMeasurement.unit}`,
+          sleeveLength: `${latestMeasurement.sleeveLength} ${latestMeasurement.unit}`,
+          neck: `${latestMeasurement.neck} ${latestMeasurement.unit}`,
+        }
+      : { status: 'To be measured at studio' };
+
+    if (isFirebaseMode) {
+      setSubmitting(true);
+      try {
+        if (submitMode === 'quote') {
+          await requestQuotationApi({
+            garment: selectedDesign.title,
+            category,
+            fabric: selectedFabric.name,
+            deliveryDate,
+            basePrice: selectedCollection.startingPrice,
+            fabricRate: selectedFabric.pricePerMeter,
+            notes,
+            referenceImages,
+          });
+          setQuoteSent(true);
+          return;
+        }
+
+        const created = await createCustomerOrderApi({
+          garmentName: selectedDesign.title,
+          category,
+          designId: selectedDesign.id,
+          designTitle: selectedDesign.title,
+          fabricId: selectedFabric.id,
+          fabric: selectedFabric.name,
+          fit,
+          occasion,
+          deliveryDate,
+          estimatedPrice: estimatedTotal,
+          measurementDate: latestMeasurement?.date || 'Pending Studio Measurement',
+          measurementsSnapshot: measurementSnapshot,
+          referenceImages,
+          notes,
+        });
+        navigate(`/account/orders/${created.id}`);
+        return;
+      } catch (err) {
+        setErrorMsg(err.message || 'Could not submit your request.');
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
     if (submitMode === 'quote') {
       submitCustomerQuotationRequest({
         customerName: user?.name || 'Customer',
@@ -59,16 +190,8 @@ export function CreateCustomOrderPage() {
       occasion,
       designTitle: selectedDesign.title,
       measurementDate: latestMeasurement?.date || 'Pending Studio Measurement',
-      measurementsSnapshot: latestMeasurement
-        ? {
-            chest: `${latestMeasurement.chest} ${latestMeasurement.unit}`,
-            waist: `${latestMeasurement.waist} ${latestMeasurement.unit}`,
-            hips: `${latestMeasurement.hips} ${latestMeasurement.unit}`,
-            shoulder: `${latestMeasurement.shoulder} ${latestMeasurement.unit}`,
-            sleeveLength: `${latestMeasurement.sleeveLength} ${latestMeasurement.unit}`,
-            neck: `${latestMeasurement.neck} ${latestMeasurement.unit}`,
-          }
-        : { status: 'To be measured at studio' },
+      measurementsSnapshot: measurementSnapshot,
+      referenceImages,
       messages: notes.trim()
         ? [{ sender: 'Customer', text: notes.trim(), time: 'Just now' }]
         : [],
@@ -276,6 +399,42 @@ export function CreateCustomOrderPage() {
                 className="w-full rounded-xl border border-sand bg-cream-light/60 p-3 text-xs text-navy placeholder:text-navy/45 focus:border-gold focus:bg-white focus:outline-none"
               />
             </label>
+
+            <div className="mt-4 space-y-2">
+              <span className="block text-xs font-semibold text-navy/80">
+                Reference Design Image <span className="font-normal text-bronze">(Optional, max 5 MB)</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sand bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:border-bronze">
+                  <ImageIcon className="h-3.5 w-3.5 text-bronze" />
+                  {uploadingRef ? 'Uploading...' : 'Attach Reference Photo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleReferenceUpload}
+                    disabled={uploadingRef}
+                    className="hidden"
+                  />
+                </label>
+                {referenceImages.map((img, idx) => (
+                  <span
+                    key={`${img.url}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-sand bg-cream-light px-2.5 py-1 text-[11px] text-navy"
+                  >
+                    <span className="max-w-[120px] truncate">{img.name}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReferenceImages((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-navy/60 hover:text-navy"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </Card>
 
@@ -319,9 +478,19 @@ export function CreateCustomOrderPage() {
             </span>
           </div>
 
-          <Button type="submit" variant="primary" className="w-full">
+          {errorMsg ? (
+            <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled p-3 text-xs font-medium text-status-cancelled-text">
+              {errorMsg}
+            </div>
+          ) : null}
+
+          <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
             <Check className="h-4 w-4" />
-            {submitMode === 'order' ? 'Submit Custom Order' : 'Send Quotation Request'}
+            {submitting
+              ? 'Submitting...'
+              : submitMode === 'order'
+                ? 'Submit Custom Order'
+                : 'Send Quotation Request'}
           </Button>
         </Card>
       </form>

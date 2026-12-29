@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -12,30 +12,58 @@ import {
   X,
 } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import {
+  createAdminAppointmentApi,
+  fetchAdminAppointmentsApi,
+  fetchAdminAvailabilityApi,
   getAdminAppointments,
   getAppointmentAvailability,
   saveAdminAppointments,
+  saveAdminAvailabilityApi,
   saveAppointmentAvailability,
+  updateAdminAppointmentApi,
 } from '../../services/adminService';
 
 const VIEWS = ['All', 'Pending Confirmation', 'Confirmed', 'Completed', 'No-Show', 'Cancelled'];
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const DEC_2026_DAYS = Array.from({ length: 31 }, (_, i) => {
-  const day = i + 1;
-  const iso = `2026-12-${String(day).padStart(2, '0')}`;
-  return { day, iso };
-});
+function buildCurrentMonthDays() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const totalDays = new Date(year, month + 1, 0).getDate();
+  const monthStr = String(month + 1).padStart(2, '0');
+  const label = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const days = Array.from({ length: totalDays }, (_, i) => {
+    const day = i + 1;
+    return { day, iso: `${year}-${monthStr}-${String(day).padStart(2, '0')}` };
+  });
+  return { year, monthStr, label, days };
+}
 
 export function AdminAppointmentsPage() {
-  const [appointments, setAppointments] = useState(() => getAdminAppointments());
+  const { isFirebaseMode } = useAuth();
+  const [appointments, setAppointments] = useState(() => (isFirebaseMode ? [] : getAdminAppointments()));
   const [availability, setAvailability] = useState(() => getAppointmentAvailability());
+
+  const monthMeta = useMemo(() => buildCurrentMonthDays(), []);
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const tomorrowIso = useMemo(
+    () => new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    []
+  );
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminAppointmentsApi().then(setAppointments).catch(() => {});
+    fetchAdminAvailabilityApi().then(setAvailability).catch(() => {});
+  }, [isFirebaseMode]);
 
   const [tab, setTab] = useState('All');
   const [layoutMode, setLayoutMode] = useState('list'); // 'list' | 'calendar'
   const [calendarScale, setCalendarScale] = useState('month'); // 'day' | 'week' | 'month'
-  const [selectedDayIso, setSelectedDayIso] = useState('2026-12-18');
+  const [selectedDayIso, setSelectedDayIso] = useState(todayIso);
   const [notice, setNotice] = useState('');
 
   const [newOpen, setNewOpen] = useState(false);
@@ -45,7 +73,7 @@ export function AdminAppointmentsPage() {
   const [form, setForm] = useState({
     customerName: '',
     type: 'Measurement & Fitting',
-    date: '2026-12-19',
+    date: tomorrowIso,
     time: '11:30 AM',
     orderId: '',
     notes: '',
@@ -61,7 +89,12 @@ export function AdminAppointmentsPage() {
     [appointments, tab]
   );
 
-  const updateStatus = (id, status) => {
+  const updateStatus = async (id, status) => {
+    if (isFirebaseMode) {
+      const updated = await updateAdminAppointmentApi(id, { status });
+      setAppointments(appointments.map((a) => (a.id === id ? updated : a)));
+      return;
+    }
     setAppointments(
       saveAdminAppointments(appointments.map((a) => (a.id === id ? { ...a, status } : a)))
     );
@@ -71,8 +104,22 @@ export function AdminAppointmentsPage() {
     flashNotice(`Reminder queued via Email & WhatsApp for ${apt.customerName} (${apt.date} ${apt.time}).`);
   };
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      try {
+        const created = await createAdminAppointmentApi(form);
+        setAppointments([created, ...appointments]);
+        setConflictMsg('');
+        setNewOpen(false);
+        setForm({ ...form, customerName: '', orderId: '', notes: '' });
+        flashNotice(`Confirmed ${created.id} for ${created.customerName}.`);
+      } catch (err) {
+        setConflictMsg(err.message || 'Could not create appointment.');
+      }
+      return;
+    }
+
     if (availability.holidays.includes(form.date)) {
       setConflictMsg(`${form.date} is marked as a studio holiday in Availability.`);
       return;
@@ -128,21 +175,25 @@ export function AdminAppointmentsPage() {
     });
   };
 
-  const handleSaveAvailability = (e) => {
+  const handleSaveAvailability = async (e) => {
     e.preventDefault();
-    saveAppointmentAvailability(availability);
+    if (isFirebaseMode) {
+      const saved = await saveAdminAvailabilityApi(availability);
+      if (saved) setAvailability(saved);
+    } else {
+      saveAppointmentAvailability(availability);
+    }
     setAvailOpen(false);
     flashNotice('Studio appointment availability & slot capacity updated.');
   };
 
   const weekDates = useMemo(() => {
-    const selectedNum = Number(selectedDayIso.split('-')[2]) || 18;
-    const start = Math.max(1, Math.min(25, selectedNum - 2));
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = start + i;
-      return `2026-12-${String(d).padStart(2, '0')}`;
-    });
-  }, [selectedDayIso]);
+    const base = new Date(selectedDayIso || todayIso);
+    const start = new Date(base.getTime() - 2 * 86400000);
+    return Array.from({ length: 7 }, (_, i) =>
+      new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10)
+    );
+  }, [selectedDayIso, todayIso]);
 
   return (
     <div className="space-y-6">
@@ -231,7 +282,7 @@ export function AdminAppointmentsPage() {
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand/70 pb-3">
             <div>
-              <h2 className="font-serif text-2xl font-semibold text-navy">December 2026</h2>
+              <h2 className="font-serif text-2xl font-semibold text-navy">{monthMeta.label}</h2>
               <p className="text-xs text-navy/60">
                 Max {availability.maxPerSlot} booking(s) per slot • Break: {availability.breakWindow}
               </p>
@@ -259,7 +310,7 @@ export function AdminAppointmentsPage() {
                   {d}
                 </div>
               ))}
-              {DEC_2026_DAYS.map(({ day, iso }) => {
+              {monthMeta.days.map(({ day, iso }) => {
                 const dayApts = appointments.filter((a) => a.date === iso);
                 const isHoliday = availability.holidays.includes(iso);
                 const isSelected = selectedDayIso === iso;

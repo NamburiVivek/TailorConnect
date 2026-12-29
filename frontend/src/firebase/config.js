@@ -1,7 +1,7 @@
-/**
- * Phase 1 Firebase configuration stub.
- * Phase 2 will initialize firebase/app, firebase/auth, firebase/firestore, and firebase/storage here.
- */
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
@@ -11,4 +11,17 @@ export const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
 };
 
-export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+export const firebaseVapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY || '';
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
+);
+
+export const firebaseApp = isFirebaseConfigured
+  ? getApps().length > 0
+    ? getApp()
+    : initializeApp(firebaseConfig)
+  : null;
+
+export const firebaseAuth = firebaseApp ? getAuth(firebaseApp) : null;
+export const firestoreDb = firebaseApp ? getFirestore(firebaseApp) : null;

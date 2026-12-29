@@ -1,0 +1,126 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.role == 'admin'
+        && request.auth.token.admin == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // User profiles: owner may read own record; all privileged fields & role assignments
+    // are written exclusively via trusted Node.js + Express backend (Firebase Admin SDK).
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false;
+    }
+
+    // Registration OTP hashes are strictly backend-only (Firebase Admin SDK)
+    match /email_otps/{docId} {
+      allow read, write: if false;
+    }
+
+    // Customer addresses & measurements: owner read only; mutations validated via backend API.
+    match /addresses/{addressId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /measurements/{measurementId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Public catalog (read-only on client; active records or admin)
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /products/{productId} {
+      allow read: if resource.data.status == 'Active' || isAdmin();
+      allow write: if false;
+    }
+
+    match /fabrics/{fabricId} {
+      allow read: if resource.data.active == true || isAdmin();
+      allow write: if false;
+    }
+
+    // Published reviews only on public storefront; all writes via backend
+    match /reviews/{reviewId} {
+      allow read: if resource.data.status == 'Published'
+        || isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Shop & availability settings: safe public config readable; writes backend-only
+    match /settings/{settingId} {
+      allow read: if settingId in ['shop', 'availability'] || isAdmin();
+      allow write: if false;
+    }
+
+    // Orders, quotations, payments, appointments, inventory, stock_movements, coupons,
+    // notifications, enquiries: strict backend-only writes to protect pricing, payment verification,
+    // slot availability, and hide admin-only internalNotes from direct client reads.
+    match /orders/{orderId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /quotations/{quotationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /inventory/{itemId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /stock_movements/{movementId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /coupons/{code} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /enquiries/{enquiryId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

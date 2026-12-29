@@ -2,13 +2,31 @@ import { useState } from 'react';
 import { Check, Clock, Mail, MapPin, Phone, Send } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
 import { BRAND } from '../../constants/tailoring';
+import { useAuth } from '../../context/AuthContext';
+import { submitEnquiryApi } from '../../services/catalogService';
 
 export function ContactPage() {
+  const { isFirebaseMode } = useAuth();
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
+    if (isFirebaseMode) {
+      setSubmitting(true);
+      try {
+        await submitEnquiryApi(form);
+      } catch (err) {
+        setErrorMsg(err.message || 'Could not send enquiry.');
+        setSubmitting(false);
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
     setSubmitted(true);
     setForm({ name: '', email: '', phone: '', message: '' });
   };
@@ -53,6 +71,11 @@ export function ContactPage() {
           {submitted ? (
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#9FD0B0] bg-status-completed p-4 text-xs font-semibold text-status-completed-text">
               <Check className="h-4 w-4" /> Thank you! Our master tailor desk will reply shortly.
+            </div>
+          ) : null}
+          {errorMsg ? (
+            <div className="mt-4 rounded-xl border border-[#E6B3B3] bg-status-cancelled p-3 text-xs font-semibold text-status-cancelled-text">
+              {errorMsg}
             </div>
           ) : null}
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">

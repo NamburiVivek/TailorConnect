@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -16,9 +16,13 @@ import { Link } from 'react-router-dom';
 import { Button, Card, Input, StatusChip } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import {
+  createMeasurementApi,
+  fetchMeasurementHistory,
   getMeasurementHistory,
   saveMeasurementEntry,
   setCurrentMeasurement,
+  setCurrentMeasurementApi,
+  updateMeasurementApi,
 } from '../../services/customerService';
 
 const MEASUREMENT_FIELDS = [
@@ -56,14 +60,35 @@ const EMPTY_FORM = {
 };
 
 export function CustomerMeasurementsPage() {
-  const { updateCustomerProfile } = useAuth();
-  const [history, setHistory] = useState(() => getMeasurementHistory());
+  const { updateCustomerProfile, isFirebaseMode } = useAuth();
+  const [history, setHistory] = useState(() => (isFirebaseMode ? [] : getMeasurementHistory()));
+  const [loading, setLoading] = useState(isFirebaseMode);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [viewUnit, setViewUnit] = useState('cm');
   const [showGuide, setShowGuide] = useState(false);
   const [inspectRecord, setInspectRecord] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formState, setFormState] = useState(EMPTY_FORM);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    let active = true;
+    fetchMeasurementHistory()
+      .then((list) => {
+        if (active) setHistory(list);
+      })
+      .catch((err) => {
+        if (active) setErrorMsg(err.message || 'Could not load measurements.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isFirebaseMode]);
 
   const currentRecord = history.find((item) => item.isCurrent) || history[0] || null;
 
@@ -94,25 +119,65 @@ export function CustomerMeasurementsPage() {
     setFormOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    const updated = saveMeasurementEntry(formState, editingId);
-    setHistory(updated);
-    const latest = updated.find((m) => m.isCurrent) || updated[0];
-    if (latest) {
-      updateCustomerProfile({ measurements: latest });
+    setErrorMsg('');
+    if (!isFirebaseMode) {
+      const updated = saveMeasurementEntry(formState, editingId);
+      setHistory(updated);
+      const latest = updated.find((m) => m.isCurrent) || updated[0];
+      if (latest) updateCustomerProfile({ measurements: latest });
+      setFormOpen(false);
+      return;
     }
-    setFormOpen(false);
+
+    setSaving(true);
+    try {
+      const payload = {
+        unit: formState.unit || viewUnit || 'cm',
+        height: formState.height || '',
+        weight: formState.weight || '',
+        chest: formState.chest || '',
+        waist: formState.waist || '',
+        hips: formState.hips || '',
+        shoulder: formState.shoulder || '',
+        sleeveLength: formState.sleeveLength || '',
+        neck: formState.neck || '',
+        notes: formState.notes || '',
+      };
+      const updated = editingId
+        ? await updateMeasurementApi(editingId, payload)
+        : await createMeasurementApi(payload);
+      setHistory(updated);
+      const latest = updated.find((m) => m.isCurrent) || updated[0];
+      if (latest) updateCustomerProfile({ measurements: latest });
+      setFormOpen(false);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not save measurements.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleMakeCurrent = (id) => {
-    const updated = setCurrentMeasurement(id);
-    setHistory(updated);
-    const latest = updated.find((m) => m.isCurrent);
-    if (latest) {
-      updateCustomerProfile({ measurements: latest });
+  const handleMakeCurrent = async (id) => {
+    if (!isFirebaseMode) {
+      const updated = setCurrentMeasurement(id);
+      setHistory(updated);
+      const latest = updated.find((m) => m.isCurrent);
+      if (latest) updateCustomerProfile({ measurements: latest });
+      setInspectRecord(null);
+      return;
     }
-    setInspectRecord(null);
+
+    try {
+      const updated = await setCurrentMeasurementApi(id);
+      setHistory(updated);
+      const latest = updated.find((m) => m.isCurrent);
+      if (latest) updateCustomerProfile({ measurements: latest });
+      setInspectRecord(null);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not update current measurement.');
+    }
   };
 
   return (
@@ -184,7 +249,17 @@ export function CustomerMeasurementsPage() {
             </div>
           </div>
 
-          {!currentRecord ? (
+          {errorMsg ? (
+            <div className="mt-4 rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3.5 py-2.5 text-xs font-medium text-status-cancelled-text">
+              {errorMsg}
+            </div>
+          ) : null}
+
+          {loading ? (
+            <div className="py-10 text-center text-xs font-semibold text-bronze">
+              Loading saved measurements...
+            </div>
+          ) : !currentRecord ? (
             <div className="py-10 text-center">
               <p className="font-serif text-xl font-semibold text-navy">No measurements saved yet</p>
               <p className="mx-auto mt-1 max-w-md text-xs text-navy/65">
@@ -306,9 +381,9 @@ export function CustomerMeasurementsPage() {
                 <Button variant="outline" onClick={() => setFormOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" disabled={saving}>
                   <Check className="h-4 w-4" />
-                  {editingId ? 'Save Changes' : 'Save New Snapshot'}
+                  {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save New Snapshot'}
                 </Button>
               </div>
             </form>

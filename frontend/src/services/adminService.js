@@ -1,3 +1,5 @@
+import { isFirebaseConfigured } from '../firebase/config';
+import { apiRequest } from './apiClient';
 import {
   INITIAL_ADMIN_APPOINTMENTS,
   INITIAL_ADMIN_CUSTOMERS,
@@ -25,6 +27,7 @@ const KEYS = {
 };
 
 function readStore(key, fallback) {
+  if (isFirebaseConfigured) return Array.isArray(fallback) ? [] : fallback;
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
@@ -268,4 +271,252 @@ export function exportCsvRows(filename, headers, rows) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// ---------------------------------------------------------------------------
+// Module 4 Backend Catalog API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchAdminProductsApi() {
+  if (!isFirebaseConfigured) return getAdminProducts();
+  const res = await apiRequest('/admin/products');
+  return res.data?.products || [];
+}
+
+export async function createAdminProductApi(payload) {
+  const res = await apiRequest('/admin/products', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.product;
+}
+
+export async function updateAdminProductApi(id, payload) {
+  const res = await apiRequest(`/admin/products/${id}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return res.data?.product;
+}
+
+export async function duplicateAdminProductApi(id) {
+  const res = await apiRequest(`/admin/products/${id}/duplicate`, {
+    method: 'POST',
+  });
+  return res.data?.product;
+}
+
+export async function fetchAdminFabricsApi() {
+  if (!isFirebaseConfigured) return getAdminFabrics();
+  const res = await apiRequest('/admin/fabrics');
+  return res.data?.fabrics || [];
+}
+
+export async function createAdminFabricApi(payload) {
+  const res = await apiRequest('/admin/fabrics', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.fabric;
+}
+
+export async function updateAdminFabricApi(id, payload) {
+  const res = await apiRequest(`/admin/fabrics/${id}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return res.data?.fabric;
+}
+
+// ---------------------------------------------------------------------------
+// Module 5 Backend Admin Orders, Production & Quotations API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchAdminOrdersApi() {
+  if (!isFirebaseConfigured) return getAdminOrders();
+  const res = await apiRequest('/admin/orders');
+  return res.data?.orders || [];
+}
+
+export async function createAdminOrderApi(payload) {
+  const res = await apiRequest('/admin/orders', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.order;
+}
+
+export async function updateAdminOrderApi(orderId, payload) {
+  const res = await apiRequest(`/admin/orders/${encodeURIComponent(orderId)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return res.data?.order;
+}
+
+export async function bulkAdvanceAdminOrdersApi(orderIds) {
+  const res = await apiRequest('/admin/orders/bulk-advance', {
+    method: 'POST',
+    body: { orderIds },
+  });
+  return res.data;
+}
+
+export async function fetchAdminQuotationsApi() {
+  if (!isFirebaseConfigured) return getQuotations();
+  const res = await apiRequest('/admin/quotations');
+  return res.data?.quotations || [];
+}
+
+export async function updateAdminQuotationApi(quotationId, payload) {
+  const res = await apiRequest(`/admin/quotations/${encodeURIComponent(quotationId)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+  return res.data?.quotation;
+}
+
+// ---------------------------------------------------------------------------
+// Module 6 Backend Admin Appointments & Availability API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchAdminAppointmentsApi() {
+  if (!isFirebaseConfigured) return getAdminAppointments();
+  const res = await apiRequest('/admin/appointments');
+  return res.data?.appointments || [];
+}
+
+export async function createAdminAppointmentApi(payload) {
+  const res = await apiRequest('/admin/appointments', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.appointment;
+}
+
+export async function updateAdminAppointmentApi(id, updates) {
+  const res = await apiRequest(`/admin/appointments/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: updates,
+  });
+  return res.data?.appointment;
+}
+
+export async function fetchAdminAvailabilityApi() {
+  if (!isFirebaseConfigured) return getAppointmentAvailability();
+  const res = await apiRequest('/admin/appointments/availability');
+  return res.data?.availability || getAppointmentAvailability();
+}
+
+export async function saveAdminAvailabilityApi(payload) {
+  const res = await apiRequest('/admin/appointments/availability', {
+    method: 'PUT',
+    body: payload,
+  });
+  return res.data?.availability;
+}
+
+// ---------------------------------------------------------------------------
+// Module 7 Backend Admin Payments API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchAdminPaymentsApi() {
+  if (!isFirebaseConfigured) return getAdminPayments();
+  const res = await apiRequest('/admin/payments');
+  return res.data?.transactions || [];
+}
+
+export async function recordOfflinePaymentApi(payload) {
+  const res = await apiRequest('/admin/payments/offline', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.payment;
+}
+
+// ---------------------------------------------------------------------------
+// Module 8 Backend Inventory, Reviews, Notifications, Customers, Analytics & Settings API helpers
+// ---------------------------------------------------------------------------
+
+export async function fetchAdminInventoryApi() {
+  if (!isFirebaseConfigured) return { items: getInventory(), movements: getStockMovements() };
+  const res = await apiRequest('/admin/inventory');
+  return res.data || { items: [], movements: [] };
+}
+
+export async function createAdminInventoryItemApi(payload) {
+  const res = await apiRequest('/admin/inventory', { method: 'POST', body: payload });
+  return res.data?.item;
+}
+
+export async function recordInventoryMovementApi(itemId, payload) {
+  const res = await apiRequest(`/admin/inventory/${encodeURIComponent(itemId)}/movement`, {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data;
+}
+
+export async function fetchAdminReviewsApi() {
+  if (!isFirebaseConfigured) return getAdminReviews();
+  const res = await apiRequest('/admin/reviews');
+  return res.data?.reviews || [];
+}
+
+export async function moderateAdminReviewApi(id, updates) {
+  const res = await apiRequest(`/admin/reviews/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: updates,
+  });
+  return res.data?.review;
+}
+
+export async function deleteAdminReviewApi(id) {
+  const res = await apiRequest(`/admin/reviews/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  return res.data;
+}
+
+export async function fetchAdminNotificationsApi() {
+  if (!isFirebaseConfigured) return getAdminNotifications();
+  const res = await apiRequest('/admin/notifications');
+  return res.data?.notifications || [];
+}
+
+export async function sendAdminNotificationApi(payload) {
+  const res = await apiRequest('/admin/notifications/send', { method: 'POST', body: payload });
+  return res.data?.notification;
+}
+
+export async function fetchAdminCustomersApi() {
+  if (!isFirebaseConfigured) return getAdminCustomers();
+  const res = await apiRequest('/admin/customers');
+  return res.data?.customers || [];
+}
+
+export async function createAdminCustomerApi(payload) {
+  const res = await apiRequest('/admin/customers', { method: 'POST', body: payload });
+  return res.data?.customer;
+}
+
+export async function toggleAdminCustomerActiveApi(id) {
+  const res = await apiRequest(`/admin/customers/${encodeURIComponent(id)}/toggle-active`, {
+    method: 'PATCH',
+  });
+  return res.data;
+}
+
+export async function fetchAdminDashboardApi() {
+  const res = await apiRequest('/admin/dashboard');
+  return res.data;
+}
+
+export async function fetchAdminSettingsApi() {
+  if (!isFirebaseConfigured) return getShopSettings();
+  const res = await apiRequest('/admin/settings');
+  return res.data?.settings || getShopSettings();
+}
+
+export async function saveAdminSettingsApi(payload) {
+  const res = await apiRequest('/admin/settings', { method: 'PUT', body: payload });
+  return res.data?.settings;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Download,
   FileText,
   History,
   Lock,
@@ -25,15 +26,28 @@ import {
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { Button, Card, Eyebrow, Input, OrderTracker } from '../../components/ui';
-import { BRAND } from '../../constants/tailoring';
+import { BRAND, isOrderPayable } from '../../constants/tailoring';
 import { useAuth } from '../../context/AuthContext';
 import {
+  addSavedMethodApi,
+  createPaymentOrderApi,
+  deleteSavedMethodApi,
+  downloadInvoicePdfApi,
+  fetchCustomerOrderById,
+  fetchCustomerOrders,
+  fetchPaymentsApi,
+  fetchSavedMethodsApi,
   getCustomerOrders,
   getSavedPaymentMethods,
   getTransactions,
+  markPaymentFailedApi,
   recordCustomerPayment,
   savePaymentMethods,
+  setDefaultMethodApi,
+  validateCouponApi,
+  verifyPaymentApi,
 } from '../../services/customerService';
+import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
 
 function txnBadgeClass(status) {
   if (status === 'Successful') return 'bg-status-completed text-status-completed-text border-[#9FD0B0]';
@@ -43,15 +57,29 @@ function txnBadgeClass(status) {
 }
 
 export function CustomerPaymentsPage() {
-  const orders = useMemo(() => getCustomerOrders(), []);
-  const transactions = useMemo(() => getTransactions(), []);
+  const { isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getCustomerOrders()));
+  const [transactions, setTransactions] = useState(() => (isFirebaseMode ? [] : getTransactions()));
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchCustomerOrders().then(setOrders).catch(() => {});
+    fetchPaymentsApi().then(setTransactions).catch(() => {});
+  }, [isFirebaseMode]);
 
   const totalPaid = transactions
     .filter((t) => t.status === 'Successful')
     .reduce((sum, t) => sum + t.amount, 0);
 
-  const pendingOrders = orders.filter((o) => o.price - o.paidAmount > 0);
+  const pendingOrders = orders.filter((o) => isOrderPayable(o));
+  const awaitingAdminOrders = orders.filter(
+    (o) =>
+      o.price - o.paidAmount > 0 &&
+      ['Pending Review', 'Under Discussion', 'Awaiting Customer Approval'].includes(
+        o.negotiationStatus
+      )
+  );
   const outstandingBalance = pendingOrders.reduce(
     (sum, o) => sum + Math.max(0, o.price - o.paidAmount),
     0
@@ -124,7 +152,13 @@ export function CustomerPaymentsPage() {
         <Card className="lg:col-span-6">
           <h2 className="font-serif text-2xl font-semibold text-navy">Pending Payments</h2>
           {pendingOrders.length === 0 ? (
-            <p className="mt-4 text-xs text-navy/65">All orders are fully settled.</p>
+            <div className="mt-4 space-y-2 text-xs text-navy/65">
+              <p>
+                {awaitingAdminOrders.length > 0
+                  ? `${awaitingAdminOrders.length} order(s) are currently awaiting tailor confirmation. Once confirmed by the studio, you can pay here.`
+                  : 'All confirmed orders are currently settled.'}
+              </p>
+            </div>
           ) : (
             <div className="mt-4 divide-y divide-sand/60">
               {pendingOrders.map((order) => {
@@ -201,18 +235,34 @@ export function CustomerPaymentsPage() {
 export function CustomerCheckoutPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user, isFirebaseMode } = useAuth();
+
+  const [allOrders, setAllOrders] = useState(() => (isFirebaseMode ? [] : getCustomerOrders()));
+  const [loadingOrders, setLoadingOrders] = useState(isFirebaseMode);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchCustomerOrders()
+      .then(setAllOrders)
+      .catch(() => {})
+      .finally(() => setLoadingOrders(false));
+  }, [isFirebaseMode]);
 
   const payableOrders = useMemo(
-    () => getCustomerOrders().filter((o) => o.price - o.paidAmount > 0),
-    []
+    () => allOrders.filter((o) => isOrderPayable(o)),
+    [allOrders]
   );
 
   const preselectedOrderId = searchParams.get('order');
-  const [selectedOrderId, setSelectedOrderId] = useState(
-    preselectedOrderId && payableOrders.some((o) => o.id === preselectedOrderId)
-      ? preselectedOrderId
-      : payableOrders[0]?.id || ''
-  );
+  const [selectedOrderId, setSelectedOrderId] = useState('');
+
+  useEffect(() => {
+    if (preselectedOrderId && payableOrders.some((o) => o.id === preselectedOrderId)) {
+      setSelectedOrderId(preselectedOrderId);
+    } else if (!selectedOrderId && payableOrders[0]?.id) {
+      setSelectedOrderId(payableOrders[0].id);
+    }
+  }, [preselectedOrderId, payableOrders, selectedOrderId]);
 
   const selectedOrder =
     payableOrders.find((o) => o.id === selectedOrderId) || payableOrders[0] || null;
@@ -226,8 +276,18 @@ export function CustomerCheckoutPage() {
   const [couponFeedback, setCouponFeedback] = useState(null);
   const [discount, setDiscount] = useState(0);
   const [paymentCategory, setPaymentCategory] = useState('UPI');
-  const [paymentDetail, setPaymentDetail] = useState('Google Pay (arjun@okicici)');
+  const [paymentDetail, setPaymentDetail] = useState('Google Pay (UPI)');
   const [step, setStep] = useState(1);
+  const [processingPay, setProcessingPay] = useState(false);
+  const [payError, setPayError] = useState('');
+
+  if (loadingOrders) {
+    return (
+      <Card className="py-12 text-center text-xs font-semibold text-bronze">
+        Loading approved order balances...
+      </Card>
+    );
+  }
 
   if (!selectedOrder) {
     return (
@@ -255,40 +315,117 @@ export function CustomerCheckoutPage() {
 
   const finalPayable = Math.max(1, basePayable - discount);
 
-  const handleApplyCoupon = () => {
+  const handleApplyCoupon = async () => {
     const code = couponCode.trim().toUpperCase();
     if (!code) return;
-    if (code === 'SHAPE10') {
-      const d = Math.min(1000, Math.round(basePayable * 0.1));
-      setDiscount(d);
-      setCouponFeedback({ type: 'valid', text: `Coupon applied: ₹${d} off!` });
-    } else if (code === 'EXPIRED') {
-      setDiscount(0);
-      setCouponFeedback({ type: 'expired', text: 'This promotional code has expired.' });
-    } else {
-      setDiscount(0);
-      setCouponFeedback({ type: 'invalid', text: 'Invalid coupon code. Try SHAPE10.' });
+    if (isFirebaseMode) {
+      try {
+        const res = await validateCouponApi(code, basePayable);
+        setDiscount(res.discount || 0);
+        setCouponFeedback({ type: 'valid', text: res.message });
+      } catch (err) {
+        setDiscount(0);
+        setCouponFeedback({ type: 'invalid', text: err.message || 'Invalid coupon code.' });
+      }
+      return;
+    }
+
+    setDiscount(0);
+    setCouponFeedback({ type: 'invalid', text: 'Coupon validation requires active backend connection.' });
+  };
+
+  const handleConfirmPayment = async () => {
+    setPayError('');
+    if (!isFirebaseMode) {
+      const { txn } = recordCustomerPayment({
+        orderId: selectedOrder.id,
+        amount: finalPayable,
+        discount,
+        method: `${paymentCategory} (${paymentDetail})`,
+        description: `${amountMode === 'full' ? 'Balance Payment' : 'Partial Payment'} — ${
+          selectedOrder.garmentName
+        }`,
+      });
+      navigate('/account/payments/confirmation', {
+        state: { txn, orderId: selectedOrder.id },
+      });
+      return;
+    }
+
+    setProcessingPay(true);
+    let createdOrderInfo = null;
+    try {
+      createdOrderInfo = await createPaymentOrderApi({
+        orderId: selectedOrder.id,
+        amountMode,
+        ...(amountMode === 'custom' ? { customAmount: Number(customAmount) || 1 } : {}),
+        couponCode: couponFeedback?.type === 'valid' ? couponCode.trim().toUpperCase() : '',
+        methodCategory: paymentCategory,
+        methodDetail: paymentDetail,
+      });
+
+      const checkoutResult = await openRazorpayCheckout({
+        keyId: createdOrderInfo.razorpayKeyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
+        orderId: createdOrderInfo.razorpayOrderId,
+        amountPaise: createdOrderInfo.amountPaise,
+        currency: createdOrderInfo.currency,
+        customerName: user?.name,
+        customerEmail: user?.email,
+        customerPhone: user?.phone,
+        description: `Order #${selectedOrder.id} — ${selectedOrder.garmentName}`,
+      });
+
+      if (checkoutResult.status === 'dismissed') {
+        const failed = await markPaymentFailedApi(
+          createdOrderInfo.paymentRecordId,
+          'Payment modal closed before completion'
+        );
+        navigate('/account/payments/confirmation', {
+          state: {
+            orderId: selectedOrder.id,
+            statusOverride: 'Cancelled',
+            txn: failed,
+          },
+        });
+        return;
+      }
+
+      const verified = await verifyPaymentApi({
+        paymentRecordId: createdOrderInfo.paymentRecordId,
+        razorpay_order_id: checkoutResult.response.razorpay_order_id,
+        razorpay_payment_id: checkoutResult.response.razorpay_payment_id,
+        razorpay_signature: checkoutResult.response.razorpay_signature,
+      });
+
+      navigate('/account/payments/confirmation', {
+        state: { txn: verified.payment, orderId: selectedOrder.id },
+      });
+    } catch (err) {
+      if (createdOrderInfo?.paymentRecordId) {
+        const failed = await markPaymentFailedApi(
+          createdOrderInfo.paymentRecordId,
+          err.message || 'Gateway failure'
+        ).catch(() => null);
+        if (failed) {
+          navigate('/account/payments/confirmation', {
+            state: {
+              orderId: selectedOrder.id,
+              statusOverride: 'Failed',
+              txn: failed,
+            },
+          });
+          return;
+        }
+      }
+      setPayError(err.message || 'Could not start Razorpay payment.');
+    } finally {
+      setProcessingPay(false);
     }
   };
 
-  const handleConfirmPayment = () => {
-    const { txn } = recordCustomerPayment({
-      orderId: selectedOrder.id,
-      amount: finalPayable,
-      discount,
-      method: `${paymentCategory} (${paymentDetail})`,
-      description: `${amountMode === 'full' ? 'Balance Payment' : 'Partial Payment'} — ${
-        selectedOrder.garmentName
-      }`,
-    });
-    navigate('/account/payments/confirmation', {
-      state: { txn, orderId: selectedOrder.id },
-    });
-  };
-
   const METHOD_OPTIONS = {
-    UPI: ['Google Pay (arjun@okicici)', 'PhonePe UPI', 'Paytm UPI', 'BHIM UPI'],
-    Card: ['Visa •••• 4821 (Saved Token)', 'New Card via Razorpay Checkout'],
+    UPI: ['Google Pay (UPI)', 'PhonePe UPI', 'Paytm UPI', 'BHIM UPI'],
+    Card: ['Credit / Debit Card via Razorpay Checkout'],
     'Net Banking': ['HDFC Bank', 'ICICI Bank', 'SBI NetBanking'],
     Wallets: ['Amazon Pay', 'Mobikwik'],
   };
@@ -424,7 +561,7 @@ export function CustomerCheckoutPage() {
                     type="text"
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
-                    placeholder="Try SHAPE10 or EXPIRED"
+                    placeholder="Enter promotional code"
                     className="flex-1 rounded-xl border border-sand bg-cream-light/60 px-3.5 py-2 text-xs text-navy focus:border-gold focus:bg-white focus:outline-none"
                   />
                   <Button variant="outline" size="sm" onClick={handleApplyCoupon}>
@@ -514,37 +651,47 @@ export function CustomerCheckoutPage() {
                 </p>
               </div>
 
+              {payError ? (
+                <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled p-3 text-xs font-medium text-status-cancelled-text">
+                  {payError}
+                </div>
+              ) : null}
+
               <div className="flex flex-col-reverse gap-2 border-t border-sand/60 pt-4 sm:flex-row sm:justify-between">
                 <Button variant="outline" onClick={() => setStep(1)}>
                   <ArrowLeft className="h-4 w-4" /> Back
                 </Button>
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      navigate('/account/payments/confirmation', {
-                        state: {
-                          orderId: selectedOrder.id,
-                          statusOverride: 'Failed',
-                          txn: {
-                            id: 'TXN-SIM-FAIL',
-                            invoiceId: 'INV-PENDING',
+                  {!isFirebaseMode ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        navigate('/account/payments/confirmation', {
+                          state: {
                             orderId: selectedOrder.id,
-                            amount: finalPayable,
-                            method: `${paymentCategory} (${paymentDetail})`,
-                            date: 'Today',
-                            time: 'Just now',
-                            status: 'Failed',
+                            statusOverride: 'Failed',
+                            txn: {
+                              id: 'TXN-SIM-FAIL',
+                              invoiceId: 'INV-PENDING',
+                              orderId: selectedOrder.id,
+                              amount: finalPayable,
+                              method: `${paymentCategory} (${paymentDetail})`,
+                              date: 'Today',
+                              time: 'Just now',
+                              status: 'Failed',
+                            },
                           },
-                        },
-                      })
-                    }
-                  >
-                    Simulate Failure
-                  </Button>
-                  <Button variant="gold" onClick={handleConfirmPayment}>
-                    Proceed to Pay ₹{finalPayable.toLocaleString('en-IN')}
+                        })
+                      }
+                    >
+                      Simulate Failure
+                    </Button>
+                  ) : null}
+                  <Button variant="gold" onClick={handleConfirmPayment} disabled={processingPay}>
+                    {processingPay
+                      ? 'Opening Razorpay...'
+                      : `Proceed to Pay ₹${finalPayable.toLocaleString('en-IN')}`}
                   </Button>
                 </div>
               </div>
@@ -603,8 +750,14 @@ export function CustomerCheckoutPage() {
 }
 
 export function CustomerPaymentHistoryPage() {
-  const transactions = useMemo(() => getTransactions(), []);
+  const { isFirebaseMode } = useAuth();
+  const [transactions, setTransactions] = useState(() => (isFirebaseMode ? [] : getTransactions()));
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPaymentsApi().then(setTransactions).catch(() => {});
+  }, [isFirebaseMode]);
 
   const [tab, setTab] = useState('All');
   const [query, setQuery] = useState('');
@@ -806,22 +959,48 @@ export function CustomerPaymentHistoryPage() {
 }
 
 export function CustomerPaymentMethodsPage() {
-  const [methods, setMethods] = useState(() => getSavedPaymentMethods());
+  const { isFirebaseMode } = useAuth();
+  const [methods, setMethods] = useState(() => (isFirebaseMode ? [] : getSavedPaymentMethods()));
   const [addOpen, setAddOpen] = useState(false);
   const [category, setCategory] = useState('UPI');
   const [label, setLabel] = useState('');
   const [identifier, setIdentifier] = useState('');
 
-  const handleSetDefault = (id) => {
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchSavedMethodsApi().then(setMethods).catch(() => {});
+  }, [isFirebaseMode]);
+
+  const handleSetDefault = async (id) => {
+    if (isFirebaseMode) {
+      setMethods(await setDefaultMethodApi(id));
+      return;
+    }
     setMethods(savePaymentMethods(methods.map((m) => ({ ...m, isDefault: m.id === id }))));
   };
 
-  const handleRemove = (id) => {
+  const handleRemove = async (id) => {
+    if (isFirebaseMode) {
+      setMethods(await deleteSavedMethodApi(id));
+      return;
+    }
     setMethods(savePaymentMethods(methods.filter((m) => m.id !== id)));
   };
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      const next = await addSavedMethodApi({
+        category,
+        label: label.trim() || `${category} Method`,
+        identifier: identifier.trim(),
+      });
+      setMethods(next);
+      setLabel('');
+      setIdentifier('');
+      setAddOpen(false);
+      return;
+    }
     const masked =
       category === 'Card'
         ? `•••• •••• •••• ${identifier.replace(/\D/g, '').slice(-4) || '0000'}`
@@ -973,12 +1152,32 @@ export function CustomerPaymentMethodsPage() {
 export function CustomerPaymentConfirmationPage() {
   const { state } = useLocation();
   const navigate = useNavigate();
+  const { isFirebaseMode } = useAuth();
   const [copied, setCopied] = useState(false);
   const [resent, setResent] = useState(false);
 
-  const txn = state?.txn || getTransactions()[0];
+  const txn = state?.txn || getTransactions()[0] || {
+    id: '',
+    invoiceId: '',
+    orderId: state?.orderId || '',
+    amount: 0,
+    method: 'Razorpay',
+    date: '',
+    time: '',
+    status: state?.statusOverride || 'Successful',
+  };
   const paymentStatus = state?.statusOverride || txn.status || 'Successful';
-  const order = getCustomerOrders().find((o) => o.id === (state?.orderId || txn.orderId));
+  const targetOrderId = state?.orderId || txn.orderId;
+  const [remoteOrder, setRemoteOrder] = useState(null);
+
+  useEffect(() => {
+    if (!isFirebaseMode || !targetOrderId) return;
+    fetchCustomerOrderById(targetOrderId).then(setRemoteOrder).catch(() => {});
+  }, [isFirebaseMode, targetOrderId]);
+
+  const order = isFirebaseMode
+    ? remoteOrder
+    : getCustomerOrders().find((o) => o.id === targetOrderId);
 
   const isSuccess = paymentStatus === 'Successful';
   const isPending = paymentStatus === 'Pending';
@@ -1019,14 +1218,14 @@ export function CustomerPaymentConfirmationPage() {
         </div>
         <h1 className="mt-4 font-serif text-3xl font-semibold text-navy">
           {isSuccess
-            ? 'Payment Confirmed'
+            ? 'Payment & Order Confirmed'
             : isPending
               ? 'Payment Verification Pending'
               : `Payment ${paymentStatus}`}
         </h1>
         <p className="mt-1 text-xs text-navy/70">
           {isSuccess
-            ? `Your payment has been verified and recorded against Order #${txn.orderId}.`
+            ? `Your payment has been verified and Order #${txn.orderId} is now confirmed for tailoring.`
             : isPending
               ? `Awaiting confirmation from Razorpay for Order #${txn.orderId}.`
               : `We could not verify the payment for Order #${txn.orderId}. No funds were applied.`}
@@ -1117,7 +1316,10 @@ export function CustomerPaymentConfirmationPage() {
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-bronze">
             What&apos;s Next for Order #{order.id}
           </p>
-          <OrderTracker adminStatus={order.adminStatus} />
+          <OrderTracker
+            adminStatus={order.adminStatus}
+            negotiationStatus={order.negotiationStatus}
+          />
         </Card>
       ) : null}
     </div>
@@ -1126,15 +1328,30 @@ export function CustomerPaymentConfirmationPage() {
 
 export function CustomerInvoicePage() {
   const { invoiceId } = useParams();
-  const { user } = useAuth();
+  const { user, isFirebaseMode } = useAuth();
   const [resent, setResent] = useState(false);
   const [shared, setShared] = useState(false);
+  const [transactions, setTransactions] = useState(() => (isFirebaseMode ? [] : getTransactions()));
 
-  const transactions = getTransactions();
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPaymentsApi().then(setTransactions).catch(() => {});
+  }, [isFirebaseMode]);
+
   const txn =
     transactions.find((t) => t.invoiceId === invoiceId) ||
     transactions.find((t) => `INV-${t.orderId}` === invoiceId) ||
-    transactions[0];
+    transactions[0] || {
+      id: invoiceId,
+      invoiceId,
+      orderId: '',
+      description: 'Bespoke Tailoring',
+      amount: 0,
+      method: 'Razorpay',
+      date: '',
+      time: '',
+      status: 'Successful',
+    };
 
   const handleShare = () => {
     if (navigator.share) {
@@ -1167,6 +1384,15 @@ export function CustomerInvoicePage() {
           <Button variant="primary" size="sm" onClick={() => window.print()}>
             <Printer className="h-3.5 w-3.5" /> Print / PDF
           </Button>
+          {isFirebaseMode && txn.id ? (
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={() => downloadInvoicePdfApi(txn.id).catch(() => {})}
+            >
+              <Download className="h-3.5 w-3.5" /> Download PDF
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -1197,8 +1423,8 @@ export function CustomerInvoicePage() {
         <div className="grid gap-4 text-xs sm:grid-cols-2">
           <div>
             <p className="font-semibold uppercase tracking-wider text-bronze">Bill To</p>
-            <p className="mt-1 font-semibold text-navy">{user?.name || 'Arjun Mehta'}</p>
-            <p className="text-navy/70">{user?.email || 'arjun.mehta@example.com'}</p>
+            <p className="mt-1 font-semibold text-navy">{user?.name || 'Customer'}</p>
+            <p className="text-navy/70">{user?.email || ''}</p>
           </div>
           <div className="sm:text-right">
             <p className="font-semibold uppercase tracking-wider text-bronze">Payment Method</p>

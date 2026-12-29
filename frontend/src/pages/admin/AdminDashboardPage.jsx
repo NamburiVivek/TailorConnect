@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -25,8 +25,13 @@ import {
 } from 'recharts';
 import { Button, Card, Eyebrow, StatusChip } from '../../components/ui';
 import { ADMIN_ORDER_STATUSES } from '../../constants/tailoring';
-import { REVENUE_SERIES } from '../../data/mockAdminData';
+import { useAuth } from '../../context/AuthContext';
 import {
+  fetchAdminAppointmentsApi,
+  fetchAdminCustomersApi,
+  fetchAdminInventoryApi,
+  fetchAdminOrdersApi,
+  fetchAdminPaymentsApi,
   getAdminAppointments,
   getAdminCustomers,
   getAdminOrders,
@@ -35,30 +40,66 @@ import {
 } from '../../services/adminService';
 
 export function AdminDashboardPage() {
+  const { isFirebaseMode } = useAuth();
   const [granularity, setGranularity] = useState('Monthly');
 
-  const orders = useMemo(() => getAdminOrders(), []);
-  const customers = useMemo(() => getAdminCustomers(), []);
-  const appointments = useMemo(() => getAdminAppointments(), []);
-  const inventory = useMemo(() => getInventory(), []);
-  const payments = useMemo(() => getAdminPayments(), []);
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getAdminOrders()));
+  const [customers, setCustomers] = useState(() => (isFirebaseMode ? [] : getAdminCustomers()));
+  const [appointments, setAppointments] = useState(() =>
+    isFirebaseMode ? [] : getAdminAppointments()
+  );
+  const [inventory, setInventory] = useState(() => (isFirebaseMode ? [] : getInventory()));
+  const [payments, setPayments] = useState(() => (isFirebaseMode ? [] : getAdminPayments()));
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminOrdersApi().then(setOrders).catch(() => {});
+    fetchAdminCustomersApi().then(setCustomers).catch(() => {});
+    fetchAdminAppointmentsApi().then(setAppointments).catch(() => {});
+    fetchAdminInventoryApi().then((d) => setInventory(d.items || [])).catch(() => {});
+    fetchAdminPaymentsApi().then(setPayments).catch(() => {});
+  }, [isFirebaseMode]);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const inProductionCount = orders.filter((o) =>
     ['cutting', 'stitching', 'finishing', 'quality_check'].includes(o.status)
   ).length;
 
   const todayAppointments = appointments.filter(
-    (a) => a.date === '2026-12-18' && a.status !== 'Cancelled'
+    (a) => a.date === todayIso && a.status !== 'Cancelled'
   );
 
   const monthlyRevenue = payments
-    .filter((p) => p.status === 'Received')
+    .filter((p) => p.status === 'Received' || p.status === 'Successful')
     .reduce((sum, p) => sum + p.amount, 0);
 
   const lowStockItems = inventory.filter((item) => item.quantity <= item.reorderLevel);
   const overdueOrders = orders.filter(
-    (o) => o.status !== 'completed' && o.dueDate <= '2026-12-18'
+    (o) =>
+      o.status !== 'completed' &&
+      o.status !== 'cancelled' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(o.dueDate || '') &&
+      o.dueDate <= todayIso
   );
+
+  const overviewSeries = useMemo(() => {
+    const groups = new Map();
+    for (const o of orders) {
+      const key =
+        granularity === 'Monthly'
+          ? (o.orderDate || o.date || todayIso).slice(-8)
+          : granularity === 'Weekly'
+            ? o.dueDate || o.orderDate || todayIso
+            : o.orderDate || o.date || todayIso;
+      const entry = groups.get(key) || { period: key, received: 0, completed: 0 };
+      entry.received += 1;
+      if (o.status === 'completed') entry.completed += 1;
+      groups.set(key, entry);
+    }
+    const list = Array.from(groups.values());
+    return list.length > 0 ? list : [{ period: todayIso, received: 0, completed: 0 }];
+  }, [orders, granularity, todayIso]);
 
   const stageBreakdown = useMemo(
     () =>
@@ -196,7 +237,7 @@ export function AdminDashboardPage() {
 
           <div className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={REVENUE_SERIES[granularity]}>
+              <AreaChart data={overviewSeries}>
                 <defs>
                   <linearGradient id="shapeGoldGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#E1A031" stopOpacity={0.4} />

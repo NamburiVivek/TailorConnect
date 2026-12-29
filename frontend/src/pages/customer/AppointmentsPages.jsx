@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,14 +15,48 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { BRAND } from '../../constants/tailoring';
+import { useAuth } from '../../context/AuthContext';
 import {
   createAppointment,
+  createAppointmentApi,
+  fetchAppointmentsApi,
+  fetchAvailabilityRulesApi,
+  fetchAvailableSlotsApi,
+  fetchCustomerOrders,
   getAppointments,
   getCustomerOrders,
+  updateAppointmentApi,
   updateAppointmentStatus,
 } from '../../services/customerService';
 
 const APT_TABS = ['All', 'Upcoming', 'Completed', 'Cancelled'];
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function buildUpcomingDates(availability = null, count = 8) {
+  const workingDays = availability?.workingDays || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const holidays = availability?.holidays || [];
+  const list = [];
+  const start = new Date();
+  for (let i = 1; i <= count; i++) {
+    const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const yyyy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const iso = `${yyyy}-${mm}-${dd}`;
+    const weekday = WEEKDAY_NAMES[dt.getDay()];
+    const label = dt.toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+    });
+    list.push({
+      iso,
+      label,
+      available: workingDays.includes(weekday) && !holidays.includes(iso),
+    });
+  }
+  return list;
+}
 
 const VISIT_TYPES = [
   { id: 'New Custom Outfit', duration: '45 mins', note: 'Fabric selection, silhouette & measurement profile.' },
@@ -31,54 +65,88 @@ const VISIT_TYPES = [
   { id: 'Style Consultation', duration: '30 mins', note: 'Occasion styling, wedding trousseau & fabric pairing.' },
 ];
 
-const UPCOMING_DATES = [
-  { iso: '2026-12-18', label: 'Fri, 18 Dec', available: true },
-  { iso: '2026-12-19', label: 'Sat, 19 Dec', available: true },
-  { iso: '2026-12-20', label: 'Sun, 20 Dec', available: false },
-  { iso: '2026-12-21', label: 'Mon, 21 Dec', available: true },
-  { iso: '2026-12-22', label: 'Tue, 22 Dec', available: true },
-  { iso: '2026-12-23', label: 'Wed, 23 Dec', available: true },
-  { iso: '2026-12-24', label: 'Thu, 24 Dec', available: false },
-  { iso: '2026-12-26', label: 'Sat, 26 Dec', available: true },
-];
-
 const TIME_SLOTS = [
   { time: '10:30 AM', available: true },
   { time: '11:30 AM', available: true },
-  { time: '01:00 PM', available: false },
+  { time: '01:00 PM', available: true },
   { time: '02:30 PM', available: true },
   { time: '04:00 PM', available: true },
   { time: '05:30 PM', available: true },
   { time: '07:00 PM', available: true },
 ];
 
+function isUpcomingStatus(status) {
+  return ['Upcoming', 'Pending Confirmation', 'Confirmed'].includes(status);
+}
+
 function statusBadgeClass(status) {
-  if (status === 'Upcoming') return 'bg-status-cutting text-status-cutting-text border-[#A9C9E2]';
+  if (isUpcomingStatus(status)) return 'bg-status-cutting text-status-cutting-text border-[#A9C9E2]';
   if (status === 'Completed') return 'bg-status-completed text-status-completed-text border-[#9FD0B0]';
   return 'bg-status-cancelled text-status-cancelled-text border-[#E6B3B3]';
 }
 
 export function CustomerAppointmentsPage() {
-  const [appointments, setAppointments] = useState(() => getAppointments());
+  const { isFirebaseMode } = useAuth();
+  const [appointments, setAppointments] = useState(() => (isFirebaseMode ? [] : getAppointments()));
+  const [upcomingDates, setUpcomingDates] = useState(() => buildUpcomingDates());
   const [tab, setTab] = useState('All');
   const [inspectApt, setInspectApt] = useState(null);
   const [rescheduleApt, setRescheduleApt] = useState(null);
   const [newSlot, setNewSlot] = useState('04:00 PM');
-  const [newDate, setNewDate] = useState(UPCOMING_DATES[0]);
+  const [newDate, setNewDate] = useState(() => upcomingDates.find((d) => d.available) || upcomingDates[0]);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const nextApt = appointments.find((a) => a.status === 'Upcoming');
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAppointmentsApi().then(setAppointments).catch(() => {});
+    fetchAvailabilityRulesApi()
+      .then((rules) => {
+        if (!rules) return;
+        const dates = buildUpcomingDates(rules);
+        setUpcomingDates(dates);
+        setNewDate(dates.find((d) => d.available) || dates[0]);
+      })
+      .catch(() => {});
+  }, [isFirebaseMode]);
+
+  const nextApt = appointments.find((a) => isUpcomingStatus(a.status));
   const filtered = useMemo(
-    () => appointments.filter((a) => tab === 'All' || a.status === tab),
+    () =>
+      appointments.filter(
+        (a) =>
+          tab === 'All' ||
+          (tab === 'Upcoming' ? isUpcomingStatus(a.status) : a.status === tab)
+      ),
     [appointments, tab]
   );
 
-  const handleCancel = (id) => {
+  const handleCancel = async (id) => {
+    setErrorMsg('');
+    if (isFirebaseMode) {
+      const updated = await updateAppointmentApi(id, { status: 'Cancelled' });
+      setAppointments(appointments.map((a) => (a.id === id ? updated : a)));
+      return;
+    }
     setAppointments(updateAppointmentStatus(id, { status: 'Cancelled' }));
   };
 
-  const handleRescheduleSave = (e) => {
+  const handleRescheduleSave = async (e) => {
     e.preventDefault();
     if (!rescheduleApt) return;
+    setErrorMsg('');
+    if (isFirebaseMode) {
+      try {
+        const updated = await updateAppointmentApi(rescheduleApt.id, {
+          date: newDate.iso,
+          time: newSlot,
+        });
+        setAppointments(appointments.map((a) => (a.id === rescheduleApt.id ? updated : a)));
+        setRescheduleApt(null);
+      } catch (err) {
+        setErrorMsg(err.message || 'Could not reschedule appointment.');
+      }
+      return;
+    }
     setAppointments(
       updateAppointmentStatus(rescheduleApt.id, {
         date: newDate.iso,
@@ -216,7 +284,7 @@ export function CustomerAppointmentsPage() {
               <Button variant="outline" size="sm" onClick={() => setInspectApt(apt)}>
                 <Eye className="h-3.5 w-3.5" /> Details
               </Button>
-              {apt.status === 'Upcoming' ? (
+              {isUpcomingStatus(apt.status) ? (
                 <>
                   <Button variant="outline" size="sm" onClick={() => setRescheduleApt(apt)}>
                     Reschedule
@@ -284,10 +352,15 @@ export function CustomerAppointmentsPage() {
               </button>
             </div>
             <form onSubmit={handleRescheduleSave} className="mt-4 space-y-4">
+              {errorMsg ? (
+                <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled p-2.5 text-xs text-status-cancelled-text">
+                  {errorMsg}
+                </div>
+              ) : null}
               <div>
                 <p className="mb-2 text-xs font-semibold text-navy">Choose New Date</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {UPCOMING_DATES.filter((d) => d.available).map((d) => (
+                  {upcomingDates.filter((d) => d.available).map((d) => (
                     <button
                       key={d.iso}
                       type="button"
@@ -340,19 +413,80 @@ export function CustomerAppointmentsPage() {
 
 export function CustomerBookAppointmentPage() {
   const navigate = useNavigate();
-  const orders = useMemo(() => getCustomerOrders(), []);
+  const { isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getCustomerOrders()));
+  const [dates, setDates] = useState(() => buildUpcomingDates());
+  const [slots, setSlots] = useState(TIME_SLOTS);
+  const [submitting, setSubmitting] = useState(false);
+  const [bookingError, setBookingError] = useState('');
 
   const [step, setStep] = useState(1);
   const [visitType, setVisitType] = useState(VISIT_TYPES[0].id);
-  const [selectedDate, setSelectedDate] = useState(UPCOMING_DATES[0]);
+  const [selectedDate, setSelectedDate] = useState(() => dates.find((d) => d.available) || dates[0]);
   const [selectedSlot, setSelectedSlot] = useState(TIME_SLOTS[0].time);
   const [relatedOrder, setRelatedOrder] = useState(
     orders[0] ? `${orders[0].id} — ${orders[0].garmentName}` : 'New Custom Garment'
   );
   const [notes, setNotes] = useState('');
 
-  const handleConfirm = (e) => {
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchCustomerOrders()
+      .then((list) => {
+        setOrders(list);
+        if (list[0]) setRelatedOrder(`${list[0].id} — ${list[0].garmentName}`);
+      })
+      .catch(() => {});
+    fetchAvailabilityRulesApi()
+      .then((rules) => {
+        if (!rules) return;
+        const nextDates = buildUpcomingDates(rules);
+        setDates(nextDates);
+        const firstOpen = nextDates.find((d) => d.available);
+        if (firstOpen) setSelectedDate(firstOpen);
+      })
+      .catch(() => {});
+  }, [isFirebaseMode]);
+
+  useEffect(() => {
+    if (!isFirebaseMode || !selectedDate?.iso) return;
+    fetchAvailableSlotsApi(selectedDate.iso)
+      .then((info) => {
+        if (info?.slots?.length) {
+          setSlots(info.slots);
+          const firstAvailable = info.slots.find((s) => s.available);
+          if (firstAvailable && !info.slots.some((s) => s.time === selectedSlot && s.available)) {
+            setSelectedSlot(firstAvailable.time);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isFirebaseMode, selectedDate?.iso]);
+
+  const handleConfirm = async (e) => {
     e.preventDefault();
+    setBookingError('');
+    if (isFirebaseMode) {
+      setSubmitting(true);
+      try {
+        const orderMatch = relatedOrder.match(/^(TS\w+)/);
+        await createAppointmentApi({
+          type: visitType,
+          date: selectedDate.iso,
+          time: selectedSlot,
+          orderId: orderMatch ? orderMatch[1] : '',
+          relatedOrder,
+          notes: notes.trim() || 'Studio appointment scheduled via customer portal.',
+        });
+        navigate('/account/appointments');
+      } catch (err) {
+        setBookingError(err.message || 'Could not confirm appointment.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     createAppointment({
       type: visitType,
       date: selectedDate.iso,
@@ -444,7 +578,7 @@ export function CustomerBookAppointmentPage() {
                 Unavailable dates (e.g., Sundays &amp; studio holidays) are disabled.
               </p>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {UPCOMING_DATES.map((d) => (
+                {dates.map((d) => (
                   <button
                     key={d.iso}
                     type="button"
@@ -475,7 +609,7 @@ export function CustomerBookAppointmentPage() {
                 Selected Date: <strong className="text-bronze">{selectedDate.label}</strong>
               </p>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {TIME_SLOTS.map((slot) => (
+                {(isFirebaseMode ? slots : TIME_SLOTS).map((slot) => (
                   <button
                     key={slot.time}
                     type="button"
@@ -551,13 +685,18 @@ export function CustomerBookAppointmentPage() {
               </Button>
             )}
 
+            {bookingError ? (
+              <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled p-3 text-xs font-medium text-status-cancelled-text">
+                {bookingError}
+              </div>
+            ) : null}
             {step < 4 ? (
               <Button variant="primary" onClick={() => setStep((s) => s + 1)}>
                 Next Step <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button type="submit" variant="gold">
-                <Check className="h-4 w-4" /> Confirm Booking
+              <Button type="submit" variant="gold" disabled={submitting}>
+                <Check className="h-4 w-4" /> {submitting ? 'Booking...' : 'Confirm Booking'}
               </Button>
             )}
           </div>

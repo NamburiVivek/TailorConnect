@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
@@ -27,7 +27,11 @@ import craftDetailsImg from '../../assets/craft-details.jpg';
 import heroTailorImg from '../../assets/hero-tailor.jpg';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
-import { loadFavouriteIds, toggleFavouriteId } from '../../services/catalogService';
+import {
+  fetchPublicReviewsApi,
+  loadFavouriteIds,
+  syncToggleFavouriteId,
+} from '../../services/catalogService';
 
 const VALUE_PROPS = [
   {
@@ -301,13 +305,15 @@ const FAQS = [
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { isAuthenticated, role, loginAsCustomer, loginAsAdmin } = useAuth();
+  const { isAuthenticated, role, user, isFirebaseMode, updateCustomerProfile, loginAsCustomer, loginAsAdmin } = useAuth();
   const galleryScrollRef = useRef(null);
 
   const [audienceFilter, setAudienceFilter] = useState('All');
   const [activeProcessStep, setActiveProcessStep] = useState(0);
   const [galleryFilter, setGalleryFilter] = useState('All Designs');
-  const [favourites, setFavourites] = useState(() => loadFavouriteIds());
+  const [favourites, setFavourites] = useState(() =>
+    isFirebaseMode && isAuthenticated ? user?.favouriteDesignIds || [] : loadFavouriteIds()
+  );
   const [quickViewDesign, setQuickViewDesign] = useState(null);
 
   const [selectedGarmentId, setSelectedGarmentId] = useState('suit');
@@ -317,6 +323,12 @@ export function HomePage() {
   const [selectedConsultType, setSelectedConsultType] = useState(CONSULTATION_TYPES[0]);
   const [reviewFilter, setReviewFilter] = useState('All');
   const [openFaq, setOpenFaq] = useState(0);
+  const [liveReviews, setLiveReviews] = useState([]);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPublicReviewsApi().then(setLiveReviews).catch(() => {});
+  }, [isFirebaseMode]);
 
   const activeProcess = PROCESS_STEPS[activeProcessStep];
 
@@ -329,7 +341,20 @@ export function HomePage() {
     (item) => galleryFilter === 'All Designs' || item.category === galleryFilter
   );
 
-  const filteredTestimonials = TESTIMONIALS.filter(
+  const sourceTestimonials = isFirebaseMode
+    ? liveReviews.map((r) => ({
+        name: r.customerName || 'Client',
+        garment: r.product || 'Bespoke Garment',
+        category:
+          /lehenga|saree|kurti|sherwani|blouse|ethnic/i.test(r.productCategory || r.product || '')
+            ? 'Ethnic & Bridal'
+            : 'Suits & Shirts',
+        quote: r.comment || r.text || '',
+        rating: r.rating || 5,
+      }))
+    : TESTIMONIALS;
+
+  const filteredTestimonials = sourceTestimonials.filter(
     (t) => reviewFilter === 'All' || t.category === reviewFilter
   );
 
@@ -340,8 +365,12 @@ export function HomePage() {
   const estimatedPrice = chosenGarment.basePrice + chosenFabric.addPrice;
   const estimatedDays = chosenGarment.baseDays + chosenFabric.addDays;
 
-  const handleToggleFav = (id) => {
-    setFavourites(toggleFavouriteId(id));
+  const handleToggleFav = async (id) => {
+    const next = await syncToggleFavouriteId(id, favourites);
+    setFavourites(next);
+    if (isFirebaseMode && isAuthenticated) {
+      updateCustomerProfile({ favouriteDesignIds: next });
+    }
   };
 
   const scrollGallery = (direction) => {
@@ -354,6 +383,15 @@ export function HomePage() {
   };
 
   const handlePreviewPortal = (portal) => {
+    if (isFirebaseMode) {
+      if (portal === 'customer') {
+        navigate(isAuthenticated && role === 'customer' ? '/account' : '/login');
+      } else {
+        navigate(isAuthenticated && role === 'admin' ? '/admin/dashboard' : '/admin/login');
+      }
+      return;
+    }
+
     if (portal === 'customer') {
       loginAsCustomer();
       navigate('/account');
@@ -433,7 +471,7 @@ export function HomePage() {
             </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy/70 px-3.5 py-1.5 backdrop-blur-sm">
               <ShieldCheck className="h-3.5 w-3.5 text-gold-light" />
-              <span>Quick Preview:</span>
+              <span>{isFirebaseMode ? 'Portals:' : 'Quick Preview:'}</span>
               <button
                 type="button"
                 onClick={() => handlePreviewPortal('customer')}
@@ -976,27 +1014,33 @@ export function HomePage() {
         </div>
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {filteredTestimonials.slice(0, 3).map((review) => (
-            <Card key={review.name} className="relative flex flex-col justify-between bg-cream-light/70">
-              <div>
-                <span className="font-serif text-5xl leading-none text-gold-soft/70" aria-hidden="true">
-                  &ldquo;
-                </span>
-                <p className="mt-1 font-serif text-lg italic leading-relaxed text-navy">
-                  {review.quote}
-                </p>
-              </div>
-              <div className="mt-5 border-t border-sand/60 pt-3">
-                <div className="flex items-center gap-1 text-gold">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                  ))}
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-navy">— {review.name}</p>
-                <p className="text-xs text-bronze">{review.garment}</p>
-              </div>
+          {filteredTestimonials.length === 0 ? (
+            <Card className="md:col-span-3 bg-cream-light/70 py-10 text-center text-xs text-navy/65">
+              Published client reviews will appear here once approved by the studio.
             </Card>
-          ))}
+          ) : (
+            filteredTestimonials.slice(0, 3).map((review, idx) => (
+              <Card key={`${review.name}-${idx}`} className="relative flex flex-col justify-between bg-cream-light/70">
+                <div>
+                  <span className="font-serif text-5xl leading-none text-gold-soft/70" aria-hidden="true">
+                    &ldquo;
+                  </span>
+                  <p className="mt-1 font-serif text-lg italic leading-relaxed text-navy">
+                    {review.quote}
+                  </p>
+                </div>
+                <div className="mt-5 border-t border-sand/60 pt-3">
+                  <div className="flex items-center gap-1 text-gold">
+                    {Array.from({ length: review.rating || 5 }).map((_, i) => (
+                      <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-sm font-semibold text-navy">— {review.name}</p>
+                  <p className="text-xs text-bronze">{review.garment}</p>
+                </div>
+              </Card>
+            ))
+          )}
         </div>
 
         {/* Studio FAQ */}

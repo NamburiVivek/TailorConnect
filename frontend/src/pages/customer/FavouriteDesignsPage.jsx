@@ -1,18 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Eye, Heart, Search, Trash2, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import {
+  fetchPublicProducts,
   getDesignGallery,
   loadFavouriteIds,
-  toggleFavouriteId,
+  syncToggleFavouriteId,
 } from '../../services/catalogService';
 
 export function CustomerFavouritesPage() {
-  const allDesigns = useMemo(() => getDesignGallery(), []);
+  const { user, isFirebaseMode, updateCustomerProfile } = useAuth();
+  const [allDesigns, setAllDesigns] = useState(() => (isFirebaseMode ? [] : getDesignGallery()));
   const navigate = useNavigate();
 
-  const [favIds, setFavIds] = useState(() => loadFavouriteIds());
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPublicProducts().then(setAllDesigns).catch(() => {});
+  }, [isFirebaseMode]);
+
+  const [favIds, setFavIds] = useState(() =>
+    isFirebaseMode ? user?.favouriteDesignIds || [] : loadFavouriteIds()
+  );
+
+  useEffect(() => {
+    if (isFirebaseMode && Array.isArray(user?.favouriteDesignIds)) {
+      setFavIds(user.favouriteDesignIds);
+    }
+  }, [isFirebaseMode, user?.favouriteDesignIds]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [fabric, setFabric] = useState('All');
@@ -43,9 +59,12 @@ export function CustomerFavouritesPage() {
     return list;
   }, [savedDesigns, category, fabric, query, sortBy]);
 
-  const handleRemove = (id) => {
-    const next = toggleFavouriteId(id);
+  const handleRemove = async (id) => {
+    const next = await syncToggleFavouriteId(id, favIds);
     setFavIds(next);
+    if (isFirebaseMode) {
+      updateCustomerProfile({ favouriteDesignIds: next });
+    }
     if (inspectItem?.id === id) setInspectItem(null);
   };
 

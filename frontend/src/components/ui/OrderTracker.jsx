@@ -3,10 +3,10 @@ import { CUSTOMER_TRACKING_STEPS, mapAdminStatusToCustomer } from '../../constan
 
 /**
  * Customer 4-step tracking stepper (Confirmed -> Stitching -> Finishing -> Ready),
- * automatically derived from the 6-stage Admin production status.
+ * automatically derived from the 6-stage Admin production status and payment confirmation state.
  */
-export function OrderTracker({ adminStatus = 'stitching' }) {
-  const { stepIndex } = mapAdminStatusToCustomer(adminStatus);
+export function OrderTracker({ adminStatus = 'stitching', negotiationStatus = '' }) {
+  const { stepIndex } = mapAdminStatusToCustomer(adminStatus, negotiationStatus);
 
   return (
     <div className="flex items-center w-full max-w-md">

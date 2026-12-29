@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   Clock,
   CreditCard,
   FileText,
@@ -16,21 +17,33 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Eyebrow, OrderTracker, StatusChip } from '../../components/ui';
-import { mapAdminStatusToCustomer } from '../../constants/tailoring';
+import { isOrderPayable, mapAdminStatusToCustomer } from '../../constants/tailoring';
+import { useAuth } from '../../context/AuthContext';
 import {
   addOrderAlterationOrMessage,
-  createCustomerOrder,
+  addOrderMessageApi,
+  fetchCustomerOrderById,
+  fetchCustomerOrders,
+  fetchCustomerQuotationsApi,
   getCustomerOrders,
-  getMeasurementHistory,
+  respondQuotationApi,
 } from '../../services/customerService';
-import { getCollections, getDesignGallery, getFabrics } from '../../services/catalogService';
-import { Check } from 'lucide-react';
 
 const ORDER_TABS = ['All Orders', 'In Progress', 'Ready for Pickup', 'Completed'];
 
 export function CustomerOrdersPage() {
-  const orders = useMemo(() => getCustomerOrders(), []);
+  const { isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getCustomerOrders()));
+  const [loading, setLoading] = useState(isFirebaseMode);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchCustomerOrders()
+      .then(setOrders)
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [isFirebaseMode]);
 
   const [activeTab, setActiveTab] = useState('All Orders');
   const [query, setQuery] = useState('');
@@ -121,7 +134,11 @@ export function CustomerOrdersPage() {
       </div>
 
       {/* Order List */}
-      {filtered.length === 0 ? (
+      {loading ? (
+        <Card className="py-10 text-center text-xs font-semibold text-bronze">
+          Loading your bespoke orders...
+        </Card>
+      ) : filtered.length === 0 ? (
         <Card className="text-center">
           <p className="font-serif text-xl font-semibold text-navy">No matching orders</p>
           <p className="mt-1 text-xs text-navy/65">
@@ -131,8 +148,12 @@ export function CustomerOrdersPage() {
       ) : (
         <div className="space-y-4">
           {filtered.map((order) => {
-            const customerView = mapAdminStatusToCustomer(order.adminStatus);
+            const customerView = mapAdminStatusToCustomer(
+              order.adminStatus,
+              order.negotiationStatus
+            );
             const balance = Math.max(0, order.price - order.paidAmount);
+            const canPay = isOrderPayable(order);
             return (
               <Card key={order.id} className="transition hover:border-gold">
                 <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
@@ -147,13 +168,20 @@ export function CustomerOrdersPage() {
                         <h2 className="font-serif text-2xl font-semibold text-navy">
                           {order.garmentName}
                         </h2>
-                        <StatusChip status={order.adminStatus} label={customerView.badgeLabel} />
+                        <StatusChip
+                          status={order.adminStatus}
+                          label={customerView.badgeLabel}
+                          className={customerView.chipClass}
+                        />
                       </div>
                       <p className="mt-1 text-xs text-navy/65">
                         Ordered: {order.date} • Due: {order.dueDate} • {order.fabric}
                       </p>
                       <div className="mt-3">
-                        <OrderTracker adminStatus={order.adminStatus} />
+                        <OrderTracker
+                          adminStatus={order.adminStatus}
+                          negotiationStatus={order.negotiationStatus}
+                        />
                       </div>
                     </div>
                   </div>
@@ -164,7 +192,11 @@ export function CustomerOrdersPage() {
                         ₹{order.price.toLocaleString('en-IN')}
                       </p>
                       <p className="text-xs font-medium text-bronze">
-                        {balance > 0 ? `Balance: ₹${balance.toLocaleString('en-IN')}` : 'Fully Paid'}
+                        {balance > 0
+                          ? canPay
+                            ? `Payable: ₹${balance.toLocaleString('en-IN')}`
+                            : 'Awaiting Tailor Confirmation'
+                          : 'Fully Paid'}
                       </p>
                     </div>
                     <Link to={`/account/orders/${order.id}`}>
@@ -186,17 +218,87 @@ export function CustomerOrdersPage() {
 export function CustomerOrderDetailsPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const [orders, setOrders] = useState(() => getCustomerOrders());
+  const { isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getCustomerOrders()));
+  const [remoteOrder, setRemoteOrder] = useState(null);
+  const [linkedQuote, setLinkedQuote] = useState(null);
+  const [loading, setLoading] = useState(isFirebaseMode);
   const [modalMode, setModalMode] = useState(null); // 'alteration' | 'message' | null
   const [noteText, setNoteText] = useState('');
 
-  const order = orders.find((o) => o.id === orderId) || orders[0];
-  const customerView = mapAdminStatusToCustomer(order.adminStatus);
-  const balance = Math.max(0, order.price - order.paidAmount);
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    let active = true;
+    Promise.all([fetchCustomerOrderById(orderId), fetchCustomerQuotationsApi()])
+      .then(([ord, quotes]) => {
+        if (!active) return;
+        setRemoteOrder(ord);
+        if (ord?.activeQuotationId) {
+          setLinkedQuote(quotes.find((q) => q.id === ord.activeQuotationId) || null);
+        } else {
+          setLinkedQuote(quotes.find((q) => q.orderId === orderId) || null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isFirebaseMode, orderId]);
 
-  const handleSubmitModal = (e) => {
+  const order = isFirebaseMode
+    ? remoteOrder
+    : orders.find((o) => o.id === orderId) || orders[0];
+
+  if (loading) {
+    return (
+      <Card className="py-12 text-center text-xs font-semibold text-bronze">
+        Loading order details...
+      </Card>
+    );
+  }
+
+  if (!order) {
+    return (
+      <Card className="py-12 text-center">
+        <p className="font-serif text-xl font-semibold text-navy">Order not found</p>
+        <Link to="/account/orders" className="mt-4 inline-block">
+          <Button variant="primary" size="sm">Back to My Orders</Button>
+        </Link>
+      </Card>
+    );
+  }
+
+  const customerView = mapAdminStatusToCustomer(order.adminStatus, order.negotiationStatus);
+  const balance = Math.max(0, order.price - order.paidAmount);
+  const canPay = isOrderPayable(order);
+
+  const handleQuotationDecision = async (decision) => {
+    if (!linkedQuote) return;
+    await respondQuotationApi(linkedQuote.id, { decision });
+    const [ord, quotes] = await Promise.all([
+      fetchCustomerOrderById(orderId),
+      fetchCustomerQuotationsApi(),
+    ]);
+    setRemoteOrder(ord);
+    setLinkedQuote(quotes.find((q) => q.id === linkedQuote.id) || null);
+  };
+
+  const handleSubmitModal = async (e) => {
     e.preventDefault();
     if (!noteText.trim()) return;
+    if (isFirebaseMode) {
+      const updated = await addOrderMessageApi(order.id, {
+        text: noteText.trim(),
+        isAlteration: modalMode === 'alteration',
+      });
+      setRemoteOrder(updated);
+      setNoteText('');
+      setModalMode(null);
+      return;
+    }
     const updated = addOrderAlterationOrMessage(order.id, {
       text: noteText.trim(),
       isAlteration: modalMode === 'alteration',
@@ -220,7 +322,11 @@ export function CustomerOrderDetailsPage() {
             <h1 className="font-serif text-3xl font-semibold text-navy">
               Order #{order.id} — {order.garmentName}
             </h1>
-            <StatusChip status={order.adminStatus} label={customerView.badgeLabel} />
+            <StatusChip
+              status={order.adminStatus}
+              label={customerView.badgeLabel}
+              className={customerView.chipClass}
+            />
           </div>
           <p className="mt-1 text-xs text-navy/65">
             Ordered on {order.date} • Estimated Completion: {order.dueDate}
@@ -228,7 +334,7 @@ export function CustomerOrderDetailsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {balance > 0 ? (
+          {balance > 0 && canPay ? (
             <Button
               variant="gold"
               size="sm"
@@ -258,9 +364,76 @@ export function CustomerOrderDetailsPage() {
               Current Stage: <strong className="text-navy">{customerView.label}</strong>
             </p>
           </div>
-          <OrderTracker adminStatus={order.adminStatus} />
+          <OrderTracker
+            adminStatus={order.adminStatus}
+            negotiationStatus={order.negotiationStatus}
+          />
         </div>
       </Card>
+
+      {balance > 0 &&
+      ['Pending Review', 'Under Discussion'].includes(order.negotiationStatus) ? (
+        <Card className="border-sand bg-cream-light">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div>
+              <Eyebrow>Awaiting Tailor Confirmation</Eyebrow>
+              <h2 className="mt-1 font-serif text-xl font-semibold text-navy">
+                Estimated Price: ₹{Number(order.price || 0).toLocaleString('en-IN')}
+              </h2>
+              <p className="mt-0.5 text-xs text-navy/70">
+                Our tailor is reviewing your order details. Once the tailor confirms the order and final price, payment will unlock here and your order will be confirmed upon payment.
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {balance > 0 && order.negotiationStatus === 'Awaiting Payment' ? (
+        <Card className="border-gold bg-gold-pale/40">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <Eyebrow>Tailor Confirmed • Payment Required</Eyebrow>
+              <h2 className="mt-1 font-serif text-xl font-semibold text-navy">
+                Pay ₹{balance.toLocaleString('en-IN')} to Confirm Your Order
+              </h2>
+              <p className="mt-0.5 text-xs text-navy/70">
+                The studio has confirmed your order &amp; final price. Complete your Razorpay payment to confirm this order for tailoring.
+              </p>
+            </div>
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={() => navigate(`/account/payments/checkout?order=${order.id}`)}
+            >
+              <CreditCard className="h-4 w-4" /> Pay Now
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {linkedQuote && linkedQuote.status === 'Sent' ? (
+        <Card className="border-gold bg-gold-pale/40">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <Eyebrow>Quotation Ready for Review • {linkedQuote.id}</Eyebrow>
+              <h2 className="mt-1 font-serif text-xl font-semibold text-navy">
+                Agreed Final Price: ₹{Number(linkedQuote.finalTotal || order.price).toLocaleString('en-IN')}
+              </h2>
+              <p className="mt-0.5 text-xs text-navy/70">
+                Review the tailor&apos;s agreed price and confirm to proceed to payment.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => handleQuotationDecision('Rejected')}>
+                Request Price Revision
+              </Button>
+              <Button variant="gold" size="sm" onClick={() => handleQuotationDecision('Accepted')}>
+                <Check className="h-4 w-4" /> Accept Quotation
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Garment & Measurements */}
@@ -290,6 +463,24 @@ export function CustomerOrderDetailsPage() {
                 <dd className="mt-0.5 font-semibold text-navy">{order.designTitle}</dd>
               </div>
             </dl>
+            {order.referenceImages?.length ? (
+              <div className="mt-4 border-t border-sand/60 pt-3">
+                <p className="mb-2 text-xs font-semibold text-navy/70">Reference Images</p>
+                <div className="flex flex-wrap gap-2.5">
+                  {order.referenceImages.map((img, i) => (
+                    <a
+                      key={`${img.url}-${i}`}
+                      href={img.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block h-16 w-16 overflow-hidden rounded-xl border border-sand"
+                    >
+                      <img src={img.url} alt={img.name || 'Reference'} className="h-full w-full object-cover" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </Card>
 
           <Card>

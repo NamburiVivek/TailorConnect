@@ -1,11 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Calendar, ChevronDown, Menu, Search, ShieldCheck, User, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { Button } from '../components/ui';
 import { BRAND } from '../constants/tailoring';
 import { useAuth } from '../context/AuthContext';
-import { getCollections, getDesignGallery, getFabrics } from '../services/catalogService';
+import {
+  fetchPublicCategories,
+  fetchPublicFabrics,
+  fetchPublicProducts,
+  getCollections,
+  getDesignGallery,
+  getFabrics,
+} from '../services/catalogService';
 
 const PUBLIC_NAV = [
   { label: 'Home', to: '/' },
@@ -23,24 +30,37 @@ export function PublicLayout() {
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const { isAuthenticated, role, user, loginAsCustomer, loginAsAdmin, logout } = useAuth();
+  const { isAuthenticated, role, user, isFirebaseMode, loginAsCustomer, loginAsAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [liveCols, setLiveCols] = useState([]);
+  const [liveDesigns, setLiveDesigns] = useState([]);
+  const [liveFabrics, setLiveFabrics] = useState([]);
+
+  useEffect(() => {
+    if (!isFirebaseMode || !searchOpen) return;
+    fetchPublicCategories().then(setLiveCols).catch(() => {});
+    fetchPublicProducts().then(setLiveDesigns).catch(() => {});
+    fetchPublicFabrics().then(setLiveFabrics).catch(() => {});
+  }, [isFirebaseMode, searchOpen]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    const cols = getCollections()
-      .filter((c) => c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q))
+    const sourceCols = isFirebaseMode ? liveCols : getCollections();
+    const sourceDesigns = isFirebaseMode ? liveDesigns : getDesignGallery();
+    const sourceFabrics = isFirebaseMode ? liveFabrics : getFabrics();
+    const cols = sourceCols
+      .filter((c) => c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q))
       .map((c) => ({ id: c.id, title: c.name, type: 'Collection', to: '/collections' }));
-    const designs = getDesignGallery()
-      .filter((d) => d.title.toLowerCase().includes(q) || d.fabric.toLowerCase().includes(q))
+    const designs = sourceDesigns
+      .filter((d) => d.title.toLowerCase().includes(q) || (d.fabric || '').toLowerCase().includes(q))
       .map((d) => ({ id: d.id, title: d.title, type: 'Design', to: '/design-gallery' }));
-    const fabrics = getFabrics()
-      .filter((f) => f.name.toLowerCase().includes(q) || f.material.toLowerCase().includes(q))
+    const fabrics = sourceFabrics
+      .filter((f) => f.name.toLowerCase().includes(q) || (f.material || '').toLowerCase().includes(q))
       .map((f) => ({ id: f.id, title: f.name, type: 'Fabric', to: '/fabrics' }));
     return [...designs, ...cols, ...fabrics].slice(0, 7);
-  }, [searchQuery]);
+  }, [searchQuery, isFirebaseMode, liveCols, liveDesigns, liveFabrics]);
 
   const handleHashLink = (hash) => {
     setMobileOpen(false);
@@ -179,35 +199,51 @@ export function PublicLayout() {
                       </>
                     )}
                     <div className="my-1 border-t border-white/10" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPortalMenuOpen(false);
-                        loginAsCustomer();
-                        navigate('/account');
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-gold-light hover:bg-white/10"
-                    >
-                      <span>Enter Customer Portal</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPortalMenuOpen(false);
-                        loginAsAdmin();
-                        navigate('/admin/dashboard');
-                      }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5 text-gold-light" />
-                      <span>Enter Tailor Admin Portal</span>
-                    </button>
-                    {isAuthenticated ? (
+                    {!isFirebaseMode ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPortalMenuOpen(false);
+                            loginAsCustomer();
+                            navigate('/account');
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-gold-light hover:bg-white/10"
+                        >
+                          <span>Enter Customer Portal</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPortalMenuOpen(false);
+                            loginAsAdmin();
+                            navigate('/admin/dashboard');
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5 text-gold-light" />
+                          <span>Enter Tailor Admin Portal</span>
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => {
                           setPortalMenuOpen(false);
-                          logout();
+                          navigate('/admin/login');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 text-gold-light" />
+                        <span>Tailor Admin Login</span>
+                      </button>
+                    )}
+                    {isAuthenticated ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setPortalMenuOpen(false);
+                          await logout();
                         }}
                         className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-status-pending hover:bg-white/10"
                       >
@@ -287,8 +323,12 @@ export function PublicLayout() {
                   size="sm"
                   onClick={() => {
                     setMobileOpen(false);
-                    loginAsAdmin();
-                    navigate('/admin/dashboard');
+                    if (isFirebaseMode) {
+                      navigate('/admin/login');
+                    } else {
+                      loginAsAdmin();
+                      navigate('/admin/dashboard');
+                    }
                   }}
                 >
                   Admin Portal

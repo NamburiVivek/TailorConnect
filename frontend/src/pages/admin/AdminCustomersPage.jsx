@@ -1,18 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, Plus, Search, UserCheck, UserX, X } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import {
+  createAdminCustomerApi,
   exportCsvRows,
+  fetchAdminCustomersApi,
+  fetchAdminOrdersApi,
   getAdminCustomers,
   getAdminOrders,
   saveAdminCustomers,
+  toggleAdminCustomerActiveApi,
 } from '../../services/adminService';
 
 const PROFILE_TABS = ['Overview', 'Measurements', 'Orders', 'Appointments', 'Payments', 'Notes'];
 
 export function AdminCustomersPage() {
-  const [customers, setCustomers] = useState(() => getAdminCustomers());
-  const orders = useMemo(() => getAdminOrders(), []);
+  const { isFirebaseMode } = useAuth();
+  const [customers, setCustomers] = useState(() => (isFirebaseMode ? [] : getAdminCustomers()));
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getAdminOrders()));
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminCustomersApi().then(setCustomers).catch(() => {});
+    fetchAdminOrdersApi().then(setOrders).catch(() => {});
+  }, [isFirebaseMode]);
 
   const [query, setQuery] = useState('');
   const [segment, setSegment] = useState('All');
@@ -40,14 +52,27 @@ export function AdminCustomersPage() {
     });
   }, [customers, query, segment]);
 
-  const toggleActive = (id) => {
+  const toggleActive = async (id) => {
+    if (isFirebaseMode) {
+      const res = await toggleAdminCustomerActiveApi(id);
+      setCustomers(customers.map((c) => (c.id === id ? { ...c, active: res.active } : c)));
+      if (activeCustomer?.id === id) setActiveCustomer({ ...activeCustomer, active: res.active });
+      return;
+    }
     const next = customers.map((c) => (c.id === id ? { ...c, active: !c.active } : c));
     setCustomers(saveAdminCustomers(next));
     if (activeCustomer?.id === id) setActiveCustomer({ ...activeCustomer, active: !activeCustomer.active });
   };
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      const created = await createAdminCustomerApi(newCustomer);
+      setCustomers([created, ...customers]);
+      setAddOpen(false);
+      setNewCustomer({ name: '', email: '', phone: '', segment: 'New', preferences: '' });
+      return;
+    }
     const created = {
       id: `CUST-${Math.floor(110 + Math.random() * 889)}`,
       ...newCustomer,

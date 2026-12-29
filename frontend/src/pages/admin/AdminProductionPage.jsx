@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -13,7 +13,13 @@ import {
 } from 'lucide-react';
 import { Button, Card, Eyebrow, Input, StatusChip } from '../../components/ui';
 import { ADMIN_ORDER_STATUSES } from '../../constants/tailoring';
-import { getAdminOrders, saveAdminOrders } from '../../services/adminService';
+import { useAuth } from '../../context/AuthContext';
+import {
+  fetchAdminOrdersApi,
+  getAdminOrders,
+  saveAdminOrders,
+  updateAdminOrderApi,
+} from '../../services/adminService';
 
 const STAGES = ['cutting', 'stitching', 'finishing', 'quality_check', 'completed'];
 
@@ -27,10 +33,16 @@ const QC_ITEMS = [
 ];
 
 export function AdminProductionPage() {
-  const [orders, setOrders] = useState(() => getAdminOrders());
+  const { isFirebaseMode } = useAuth();
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getAdminOrders()));
   const [viewMode, setViewMode] = useState('kanban'); // 'kanban' | 'list' | 'timeline'
   const [qcOrder, setQcOrder] = useState(null);
   const [editTask, setEditTask] = useState(null);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminOrdersApi().then(setOrders).catch(() => {});
+  }, [isFirebaseMode]);
 
   const stageOrders = useMemo(
     () =>
@@ -46,22 +58,46 @@ export function AdminProductionPage() {
     [orders]
   );
 
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const tomorrowIso = useMemo(
+    () => new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    []
+  );
+
   const dueSoonCount = orders.filter(
-    (o) => o.status !== 'completed' && o.dueDate <= '2026-12-19'
+    (o) =>
+      o.status !== 'completed' &&
+      o.status !== 'cancelled' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(o.dueDate || '') &&
+      o.dueDate <= tomorrowIso
   ).length;
 
-  const moveStage = (orderId, nextStage) => {
+  const moveStage = async (orderId, nextStage) => {
+    if (isFirebaseMode) {
+      const updated = await updateAdminOrderApi(orderId, { status: nextStage });
+      setOrders(orders.map((o) => (o.id === orderId ? updated : o)));
+      if (qcOrder?.id === orderId) setQcOrder(updated);
+      return;
+    }
     const next = orders.map((o) => (o.id === orderId ? { ...o, status: nextStage } : o));
     setOrders(saveAdminOrders(next));
     if (qcOrder?.id === orderId) setQcOrder({ ...qcOrder, status: nextStage });
   };
 
-  const toggleQcItem = (orderId, key) => {
+  const toggleQcItem = async (orderId, key) => {
+    const target = orders.find((o) => o.id === orderId);
+    const nextChecklist = { ...(target?.qcChecklist || {}), [key]: !target?.qcChecklist?.[key] };
+    if (isFirebaseMode) {
+      const updated = await updateAdminOrderApi(orderId, { qcChecklist: nextChecklist });
+      setOrders(orders.map((o) => (o.id === orderId ? updated : o)));
+      if (qcOrder?.id === orderId) setQcOrder(updated);
+      return;
+    }
     const next = orders.map((o) => {
       if (o.id !== orderId) return o;
       const updated = {
         ...o,
-        qcChecklist: { ...o.qcChecklist, [key]: !o.qcChecklist?.[key] },
+        qcChecklist: nextChecklist,
       };
       if (qcOrder?.id === orderId) setQcOrder(updated);
       return updated;
@@ -69,9 +105,20 @@ export function AdminProductionPage() {
     setOrders(saveAdminOrders(next));
   };
 
-  const handleSaveTaskEdit = (e) => {
+  const handleSaveTaskEdit = async (e) => {
     e.preventDefault();
     if (!editTask) return;
+    if (isFirebaseMode) {
+      const updated = await updateAdminOrderApi(editTask.id, {
+        status: editTask.status,
+        priority: editTask.priority,
+        dueDate: editTask.dueDate,
+        internalNotes: editTask.internalNotes,
+      });
+      setOrders(orders.map((o) => (o.id === editTask.id ? updated : o)));
+      setEditTask(null);
+      return;
+    }
     const next = orders.map((o) =>
       o.id === editTask.id
         ? {
@@ -172,7 +219,10 @@ export function AdminProductionPage() {
 
               <div className="space-y-3">
                 {stageOrders[stage].map((order) => {
-                  const isDueSoon = order.dueDate <= '2026-12-18' && stage !== 'completed';
+                  const isDueSoon =
+                    /^\d{4}-\d{2}-\d{2}$/.test(order.dueDate || '') &&
+                    order.dueDate <= todayIso &&
+                    stage !== 'completed';
                   const nextStage = STAGES[stageIdx + 1];
                   return (
                     <div

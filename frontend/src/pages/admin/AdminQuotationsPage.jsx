@@ -1,14 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, FileText, Plus, Printer, Send, X } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
-import { getQuotations, saveQuotations } from '../../services/adminService';
+import { useAuth } from '../../context/AuthContext';
+import {
+  fetchAdminQuotationsApi,
+  getQuotations,
+  saveQuotations,
+  updateAdminQuotationApi,
+} from '../../services/adminService';
 
 const QT_TABS = ['All', 'Requests', 'Sent', 'Accepted', 'Rejected', 'Expired'];
 
 export function AdminQuotationsPage() {
-  const [quotations, setQuotations] = useState(() => getQuotations());
+  const { isFirebaseMode } = useAuth();
+  const [quotations, setQuotations] = useState(() => (isFirebaseMode ? [] : getQuotations()));
   const [tab, setTab] = useState('All');
   const [activeQt, setActiveQt] = useState(null);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminQuotationsApi().then(setQuotations).catch(() => {});
+  }, [isFirebaseMode]);
 
   const calcTotals = (qt) => {
     const subtotal = qt.items.reduce((sum, line) => sum + line.qty * line.unitPrice, 0);
@@ -24,7 +36,20 @@ export function AdminQuotationsPage() {
     [quotations, tab]
   );
 
-  const updateQtStatus = (id, status) => {
+  const updateQtStatus = async (id, status) => {
+    if (isFirebaseMode) {
+      const target = quotations.find((q) => q.id === id);
+      const updated = await updateAdminQuotationApi(id, {
+        items: target?.items,
+        discount: target?.discount,
+        taxRate: target?.taxRate,
+        advancePercent: target?.advancePercent,
+        status,
+      });
+      setQuotations(quotations.map((q) => (q.id === id ? updated : q)));
+      if (activeQt?.id === id) setActiveQt(updated);
+      return;
+    }
     const next = quotations.map((q) => (q.id === id ? { ...q, status } : q));
     setQuotations(saveQuotations(next));
     if (activeQt?.id === id) setActiveQt({ ...activeQt, status });
@@ -37,7 +62,11 @@ export function AdminQuotationsPage() {
     );
     const updated = { ...activeQt, items: nextItems };
     setActiveQt(updated);
-    setQuotations(saveQuotations(quotations.map((q) => (q.id === updated.id ? updated : q))));
+    if (isFirebaseMode) {
+      setQuotations(quotations.map((q) => (q.id === updated.id ? updated : q)));
+    } else {
+      setQuotations(saveQuotations(quotations.map((q) => (q.id === updated.id ? updated : q))));
+    }
   };
 
   const addLineItem = () => {
@@ -47,7 +76,11 @@ export function AdminQuotationsPage() {
       items: [...activeQt.items, { label: 'Extra Material / Alteration', qty: 1, unitPrice: 800 }],
     };
     setActiveQt(updated);
-    setQuotations(saveQuotations(quotations.map((q) => (q.id === updated.id ? updated : q))));
+    if (isFirebaseMode) {
+      setQuotations(quotations.map((q) => (q.id === updated.id ? updated : q)));
+    } else {
+      setQuotations(saveQuotations(quotations.map((q) => (q.id === updated.id ? updated : q))));
+    }
   };
 
   return (

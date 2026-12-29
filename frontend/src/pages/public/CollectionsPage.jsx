@@ -1,14 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Clock, Scissors, Search, Sparkles, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
-import { getCollections } from '../../services/catalogService';
+import { fetchPublicCategories, getCollections } from '../../services/catalogService';
 
 export function CollectionsPage() {
-  const collections = useMemo(() => getCollections(), []);
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, isFirebaseMode } = useAuth();
+  const [collections, setCollections] = useState(() => (isFirebaseMode ? [] : getCollections()));
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPublicCategories().then((items) => setCollections(items));
+  }, [isFirebaseMode]);
 
   const [audience, setAudience] = useState('All');
   const [query, setQuery] = useState('');

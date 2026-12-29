@@ -1,25 +1,39 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Clock, Eye, Heart, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import {
+  fetchPublicProducts,
   getDesignGallery,
   loadFavouriteIds,
-  toggleFavouriteId,
+  syncToggleFavouriteId,
 } from '../../services/catalogService';
 
 export function DesignGalleryPage() {
-  const designs = useMemo(() => getDesignGallery(), []);
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, user, isFirebaseMode, updateCustomerProfile } = useAuth();
+  const [designs, setDesigns] = useState(() => (isFirebaseMode ? [] : getDesignGallery()));
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPublicProducts().then((items) => setDesigns(items));
+  }, [isFirebaseMode]);
 
   const [category, setCategory] = useState('All');
   const [occasion, setOccasion] = useState('All');
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('featured');
-  const [favourites, setFavourites] = useState(() => loadFavouriteIds());
+  const [favourites, setFavourites] = useState(() =>
+    isFirebaseMode && isAuthenticated ? user?.favouriteDesignIds || [] : loadFavouriteIds()
+  );
   const [activeDesign, setActiveDesign] = useState(null);
+
+  useEffect(() => {
+    if (isFirebaseMode && Array.isArray(user?.favouriteDesignIds)) {
+      setFavourites(user.favouriteDesignIds);
+    }
+  }, [isFirebaseMode, user?.favouriteDesignIds]);
 
   const categories = useMemo(
     () => ['All', ...new Set(designs.map((d) => d.category))],
@@ -48,8 +62,12 @@ export function DesignGalleryPage() {
     return list;
   }, [designs, category, occasion, query, sortBy]);
 
-  const handleToggleFav = (id) => {
-    setFavourites(toggleFavouriteId(id));
+  const handleToggleFav = async (id) => {
+    const next = await syncToggleFavouriteId(id, favourites);
+    setFavourites(next);
+    if (isFirebaseMode && isAuthenticated) {
+      updateCustomerProfile({ favouriteDesignIds: next });
+    }
   };
 
   return (

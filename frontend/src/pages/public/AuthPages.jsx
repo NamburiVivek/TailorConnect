@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   Info,
   Lock,
   Mail,
+  Phone,
   Ruler,
   ShieldCheck,
   ShoppingBag,
@@ -137,37 +138,53 @@ function RegistrationStepper({ currentStep }) {
 }
 
 export function LoginPage() {
-  const { loginAsCustomer } = useAuth();
+  const { loginWithEmail, sendPasswordReset, isFirebaseMode } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [resetMode, setResetMode] = useState(null); // null | 'forgot' | 'reset' | 'done'
   const [resetEmail, setResetEmail] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmNewPass, setConfirmNewPass] = useState('');
   const [resetErr, setResetErr] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    loginAsCustomer(
-      email
-        ? {
-            name: email.split('@')[0].replace(/[._-]/g, ' '),
-            email,
-          }
-        : undefined
-    );
-    navigate('/account');
+    setLoginError('');
+    if (isFirebaseMode && (!email.trim() || !password)) {
+      setLoginError('Please enter your email and password.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await loginWithEmail(email, password, { portal: 'customer', remember: true });
+      navigate('/account');
+    } catch (err) {
+      setLoginError(err.message || 'Sign in failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleForgotSubmit = (e) => {
+  const handleForgotSubmit = async (e) => {
     e.preventDefault();
     if (!resetEmail.trim()) {
       setResetErr('Please enter your registered email address.');
       return;
     }
     setResetErr('');
+    if (isFirebaseMode) {
+      try {
+        await sendPasswordReset(resetEmail);
+        setResetMode('done');
+      } catch (err) {
+        setResetErr(err.message || 'Could not send reset email.');
+      }
+      return;
+    }
     setResetMode('reset');
   };
 
@@ -223,12 +240,18 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              {loginError ? (
+                <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3.5 py-2.5 text-xs font-medium text-status-cancelled-text">
+                  {loginError}
+                </div>
+              ) : null}
+
               <Input
                 label="Email Address"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="arjun@example.com"
+                placeholder="name@example.com"
                 icon={Mail}
               />
 
@@ -268,8 +291,8 @@ export function LoginPage() {
                 </button>
               </div>
 
-              <Button type="submit" variant="primary" className="w-full">
-                Sign In to Customer Portal
+              <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+                {submitting ? 'Signing In...' : 'Sign In to Customer Portal'}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </form>
@@ -321,7 +344,7 @@ export function LoginPage() {
                   type="email"
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
-                  placeholder="arjun@example.com"
+                  placeholder="name@example.com"
                   icon={Mail}
                   required
                 />
@@ -373,7 +396,9 @@ export function LoginPage() {
             {resetMode === 'done' ? (
               <div className="mt-4 space-y-4 text-xs">
                 <p className="rounded-xl border border-[#9FD0B0] bg-status-completed p-3 font-medium text-status-completed-text">
-                  Password updated for {resetEmail}. You can now sign in with your new password.
+                  {isFirebaseMode
+                    ? `Password reset email sent to ${resetEmail}. Check your inbox and follow the link to set a new password.`
+                    : `Password updated for ${resetEmail}. You can now sign in with your new password.`}
                 </p>
                 <div className="flex justify-end">
                   <Button variant="primary" size="sm" onClick={() => setResetMode(null)}>
@@ -390,7 +415,12 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const { loginAsCustomer } = useAuth();
+  const {
+    registerCustomer,
+    sendRegistrationOtp,
+    verifyRegistrationOtp,
+    isFirebaseMode,
+  } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -398,15 +428,31 @@ export function RegisterPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpVerificationToken, setOtpVerificationToken] = useState('');
+  const [otpVerifiedEmail, setOtpVerifiedEmail] = useState('');
 
   // Step 1 state
   const [account, setAccount] = useState({
     fullName: '',
     email: '',
+    phone: '',
     password: '',
     confirmPassword: '',
     agreed: true,
   });
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const t = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
 
   // Step 2 state
   const [unit, setUnit] = useState('cm');
@@ -435,25 +481,90 @@ export function RegisterPage() {
     );
   };
 
-  const handleStep1Submit = (e) => {
-    e.preventDefault();
+  const validateStep1Fields = () => {
     if (!account.fullName.trim() || !account.email.trim()) {
       setErrorMsg('Please enter your full name and email address.');
-      return;
+      return false;
+    }
+    const phoneDigits = account.phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      setErrorMsg('Please enter a valid contact number (10–15 digits).');
+      return false;
     }
     if (account.password.length < 6) {
       setErrorMsg('Password must be at least 6 characters.');
-      return;
+      return false;
     }
     if (account.password !== account.confirmPassword) {
       setErrorMsg('Passwords do not match.');
-      return;
+      return false;
     }
     if (!account.agreed) {
       setErrorMsg('Please agree to the Terms & Conditions and Privacy Policy.');
+      return false;
+    }
+    return true;
+  };
+
+  const handleSendOtp = async () => {
+    setErrorMsg('');
+    setInfoMsg('');
+    if (!validateStep1Fields()) return;
+    setOtpSending(true);
+    try {
+      const res = await sendRegistrationOtp({
+        fullName: account.fullName,
+        email: account.email,
+        phone: account.phone,
+      });
+      setOtpSent(true);
+      setOtpCooldown(res?.cooldownSeconds || 30);
+      setInfoMsg(`A 6-digit verification OTP has been sent to ${account.email.trim()}.`);
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not send OTP.');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleStep1Submit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setInfoMsg('');
+    if (!validateStep1Fields()) return;
+
+    const normalizedEmail = account.email.trim().toLowerCase();
+    const alreadyOtpVerified =
+      !isFirebaseMode ||
+      (otpVerificationToken && otpVerifiedEmail === normalizedEmail);
+
+    if (!alreadyOtpVerified) {
+      if (!otpSent) {
+        await handleSendOtp();
+        return;
+      }
+      if (!/^\d{6}$/.test(otpCode.trim())) {
+        setErrorMsg('Please enter the 6-digit verification OTP sent to your email.');
+        return;
+      }
+      setOtpVerifying(true);
+      try {
+        const res = await verifyRegistrationOtp({
+          email: account.email,
+          otp: otpCode,
+        });
+        setOtpVerificationToken(res.verificationToken || '');
+        setOtpVerifiedEmail(normalizedEmail);
+        setStep(2);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        setErrorMsg(err.message || 'Invalid OTP code.');
+      } finally {
+        setOtpVerifying(false);
+      }
       return;
     }
-    setErrorMsg('');
+
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -465,30 +576,41 @@ export function RegisterPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCompleteRegistration = () => {
+  const handleCompleteRegistration = async () => {
     const hasMeasurements =
       !skippedMeasurements &&
       Object.values(measurements).some((v) => String(v).trim().length > 0);
 
-    loginAsCustomer({
-      name: account.fullName.trim() || 'SHAPE Member',
-      email: account.email.trim() || 'member@shape-tailoring.example',
-      measurements: hasMeasurements
-        ? {
-            unit,
-            ...measurements,
-            updatedAt: 'Today',
-          }
-        : null,
-      stylePreferences: {
-        styles,
-        garments,
-        fit,
-        fabrics,
-        colours,
-      },
-    });
-    navigate('/account');
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await registerCustomer({
+        fullName: account.fullName.trim() || 'SHAPE Member',
+        email: account.email.trim() || 'member@shape-tailoring.example',
+        phone: account.phone.trim(),
+        password: account.password,
+        otpVerificationToken,
+        measurements: hasMeasurements
+          ? {
+              unit,
+              ...measurements,
+              updatedAt: 'Today',
+            }
+          : null,
+        stylePreferences: {
+          styles,
+          garments,
+          fit,
+          fabrics,
+          colours,
+        },
+      });
+      navigate('/account');
+    } catch (err) {
+      setErrorMsg(err.message || 'Registration failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -539,6 +661,12 @@ export function RegisterPage() {
                   </div>
                 ) : null}
 
+                {infoMsg ? (
+                  <div className="mt-4 rounded-xl border border-[#9FD0B0] bg-status-completed px-3.5 py-2.5 text-xs font-medium text-status-completed-text">
+                    {infoMsg}
+                  </div>
+                ) : null}
+
                 <form onSubmit={handleStep1Submit} className="mt-6 space-y-4">
                   <Input
                     label="Full Name"
@@ -551,9 +679,26 @@ export function RegisterPage() {
                     label="Email Address"
                     type="email"
                     value={account.email}
-                    onChange={(e) => setAccount({ ...account, email: e.target.value })}
+                    onChange={(e) => {
+                      const nextEmail = e.target.value;
+                      setAccount({ ...account, email: nextEmail });
+                      if (nextEmail.trim().toLowerCase() !== otpVerifiedEmail) {
+                        setOtpVerificationToken('');
+                        setOtpVerifiedEmail('');
+                        setOtpSent(false);
+                        setOtpCode('');
+                      }
+                    }}
                     placeholder="Email Address"
                     icon={Mail}
+                  />
+                  <Input
+                    label="Contact Number"
+                    type="tel"
+                    value={account.phone}
+                    onChange={(e) => setAccount({ ...account, phone: e.target.value })}
+                    placeholder="e.g., +91 98765 43210"
+                    icon={Phone}
                   />
 
                   <label className="block">
@@ -619,8 +764,47 @@ export function RegisterPage() {
                     </span>
                   </label>
 
-                  <Button type="submit" variant="primary" className="w-full">
-                    Create Account
+                  {isFirebaseMode && otpSent && otpVerifiedEmail !== account.email.trim().toLowerCase() ? (
+                    <div className="space-y-3 rounded-xl border border-gold/50 bg-gold-pale/40 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy">
+                          <ShieldCheck className="h-4 w-4 text-bronze" /> Email OTP Verification
+                        </span>
+                        <button
+                          type="button"
+                          disabled={otpCooldown > 0 || otpSending}
+                          onClick={handleSendOtp}
+                          className="text-xs font-semibold text-bronze underline disabled:opacity-50"
+                        >
+                          {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
+                        </button>
+                      </div>
+                      <Input
+                        label="6-Digit Verification OTP"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="Enter 6-digit OTP"
+                      />
+                    </div>
+                  ) : null}
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="w-full"
+                    disabled={otpSending || otpVerifying}
+                  >
+                    {otpSending
+                      ? 'Sending Verification OTP...'
+                      : otpVerifying
+                        ? 'Verifying OTP...'
+                        : isFirebaseMode && otpVerifiedEmail !== account.email.trim().toLowerCase()
+                          ? otpSent
+                            ? 'Verify OTP & Continue'
+                            : 'Send OTP & Continue'
+                          : 'Continue to Measurements'}
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </form>
@@ -979,12 +1163,18 @@ export function RegisterPage() {
               </div>
             </div>
 
+            {errorMsg && step === 3 ? (
+              <div className="mt-4 rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3.5 py-2.5 text-xs font-medium text-status-cancelled-text">
+                {errorMsg}
+              </div>
+            ) : null}
+
             <div className="mt-8 flex items-center justify-between gap-4 border-t border-sand/70 pt-5">
-              <Button variant="outline" onClick={() => setStep(2)}>
+              <Button variant="outline" onClick={() => setStep(2)} disabled={submitting}>
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
-              <Button variant="primary" onClick={handleCompleteRegistration}>
-                Complete Registration <Check className="h-4 w-4" />
+              <Button variant="primary" onClick={handleCompleteRegistration} disabled={submitting}>
+                {submitting ? 'Creating Account...' : 'Complete Registration'} <Check className="h-4 w-4" />
               </Button>
             </div>
           </Card>
@@ -1029,33 +1219,53 @@ export function RegisterPage() {
 }
 
 export function AdminLoginPage() {
-  const { loginAsAdmin } = useAuth();
+  const { loginWithEmail, sendPasswordReset, isFirebaseMode } = useAuth();
   const navigate = useNavigate();
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [resetView, setResetView] = useState(null); // null | 'forgot' | 'reset' | 'done'
   const [resetEmail, setResetEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetError, setResetError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    loginAsAdmin(
-      adminEmail ? { email: adminEmail } : undefined,
-      { remember: rememberMe }
-    );
-    navigate('/admin/dashboard');
+    setLoginError('');
+    if (isFirebaseMode && (!adminEmail.trim() || !adminPass)) {
+      setLoginError('Please enter your admin email and password.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await loginWithEmail(adminEmail, adminPass, { portal: 'admin', remember: rememberMe });
+      navigate('/admin/dashboard');
+    } catch (err) {
+      setLoginError(err.message || 'Admin login failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleAdminResetContinue = (e) => {
+  const handleAdminResetContinue = async (e) => {
     e.preventDefault();
     if (!resetEmail.trim()) {
       setResetError('Enter your admin email address.');
       return;
     }
     setResetError('');
+    if (isFirebaseMode) {
+      try {
+        await sendPasswordReset(resetEmail);
+        setResetView('done');
+      } catch (err) {
+        setResetError(err.message || 'Could not send reset email.');
+      }
+      return;
+    }
     setResetView('reset');
   };
 
@@ -1092,12 +1302,17 @@ export function AdminLoginPage() {
 
           {!resetView ? (
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              {loginError ? (
+                <p className="rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3 py-2 text-xs font-medium text-status-cancelled-text">
+                  {loginError}
+                </p>
+              ) : null}
               <Input
                 label="Admin Email"
                 type="email"
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="admin@shape-tailoring.example"
+                placeholder="admin@yourdomain.com"
                 icon={Mail}
               />
               <Input
@@ -1130,8 +1345,8 @@ export function AdminLoginPage() {
                   Forgot password?
                 </button>
               </div>
-              <Button type="submit" variant="primary" className="w-full">
-                Enter Tailor Admin Portal
+              <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+                {submitting ? 'Verifying Admin Role...' : 'Enter Tailor Admin Portal'}
               </Button>
             </form>
           ) : null}
@@ -1148,7 +1363,7 @@ export function AdminLoginPage() {
                 type="email"
                 value={resetEmail}
                 onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="admin@shape-tailoring.example"
+                placeholder="admin@yourdomain.com"
                 icon={Mail}
               />
               <div className="flex justify-between gap-2">
@@ -1197,7 +1412,9 @@ export function AdminLoginPage() {
           {resetView === 'done' ? (
             <div className="mt-5 space-y-4 text-xs">
               <p className="rounded-xl border border-[#9FD0B0] bg-status-completed p-3 font-medium text-status-completed-text">
-                Admin password updated. Sign in with your new credentials.
+                {isFirebaseMode
+                  ? `Password reset link sent to ${resetEmail}. Check your inbox, then sign in with your new credentials.`
+                  : 'Admin password updated. Sign in with your new credentials.'}
               </p>
               <Button variant="primary" size="sm" className="w-full" onClick={() => setResetView(null)}>
                 Return to Admin Login

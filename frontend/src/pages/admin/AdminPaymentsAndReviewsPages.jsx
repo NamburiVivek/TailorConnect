@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Download,
@@ -11,24 +11,38 @@ import {
   X,
 } from 'lucide-react';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import {
+  deleteAdminReviewApi,
   exportCsvRows,
+  fetchAdminNotificationsApi,
+  fetchAdminPaymentsApi,
+  fetchAdminReviewsApi,
   getAdminNotifications,
   getAdminPayments,
   getAdminReviews,
+  moderateAdminReviewApi,
+  recordOfflinePaymentApi,
   saveAdminNotifications,
   saveAdminPayments,
   saveAdminReviews,
+  sendAdminNotificationApi,
 } from '../../services/adminService';
 
 export function AdminPaymentsPage() {
-  const [payments, setPayments] = useState(() => getAdminPayments());
+  const { isFirebaseMode } = useAuth();
+  const [payments, setPayments] = useState(() => (isFirebaseMode ? [] : getAdminPayments()));
   const [tab, setTab] = useState('All');
   const [recordOpen, setRecordOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminPaymentsApi().then(setPayments).catch(() => {});
+  }, [isFirebaseMode]);
   const [form, setForm] = useState({
-    orderId: 'TS2029',
-    customerName: 'Ananya Rao',
-    amount: 2300,
+    orderId: '',
+    customerName: '',
+    amount: '',
     type: 'Advance',
     method: 'Studio Cash',
   });
@@ -39,20 +53,33 @@ export function AdminPaymentsPage() {
         (p) =>
           tab === 'All' ||
           p.status === tab ||
+          p.adminStatus === tab ||
           p.type === tab
       ),
     [payments, tab]
   );
 
   const receivedTotal = payments
-    .filter((p) => p.status === 'Received')
+    .filter((p) => p.status === 'Received' || p.status === 'Successful')
     .reduce((s, p) => s + p.amount, 0);
   const pendingTotal = payments
     .filter((p) => p.status === 'Pending')
     .reduce((s, p) => s + p.amount, 0);
 
-  const handleRecordPayment = (e) => {
+  const handleRecordPayment = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      const entry = await recordOfflinePaymentApi({
+        orderId: form.orderId,
+        customerName: form.customerName,
+        amount: Number(form.amount) || 0,
+        type: form.type,
+        method: form.method,
+      });
+      setPayments([entry, ...payments]);
+      setRecordOpen(false);
+      return;
+    }
     const entry = {
       id: `PAY-${Math.floor(810 + Math.random() * 180)}`,
       ...form,
@@ -288,10 +315,16 @@ export function AdminPaymentsPage() {
 }
 
 export function AdminReviewsPage() {
-  const [reviews, setReviews] = useState(() => getAdminReviews());
+  const { isFirebaseMode } = useAuth();
+  const [reviews, setReviews] = useState(() => (isFirebaseMode ? [] : getAdminReviews()));
   const [tab, setTab] = useState('All');
   const [replyTarget, setReplyTarget] = useState(null);
   const [replyText, setReplyText] = useState('');
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminReviewsApi().then(setReviews).catch(() => {});
+  }, [isFirebaseMode]);
 
   const filtered = reviews.filter((r) => tab === 'All' || r.status === tab);
 
@@ -300,21 +333,44 @@ export function AdminReviewsPage() {
       ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
       : '5.0';
 
-  const setStatus = (id, status) => {
+  const setStatus = async (id, status) => {
+    if (isFirebaseMode) {
+      const updated = await moderateAdminReviewApi(id, { status });
+      setReviews(reviews.map((r) => (r.id === id ? updated : r)));
+      return;
+    }
     setReviews(saveAdminReviews(reviews.map((r) => (r.id === id ? { ...r, status } : r))));
   };
 
-  const toggleFeatured = (id) => {
+  const toggleFeatured = async (id) => {
+    const target = reviews.find((r) => r.id === id);
+    if (isFirebaseMode) {
+      const updated = await moderateAdminReviewApi(id, { featured: !target?.featured });
+      setReviews(reviews.map((r) => (r.id === id ? updated : r)));
+      return;
+    }
     setReviews(saveAdminReviews(reviews.map((r) => (r.id === id ? { ...r, featured: !r.featured } : r))));
   };
 
-  const deleteReview = (id) => {
+  const deleteReview = async (id) => {
+    if (isFirebaseMode) {
+      await deleteAdminReviewApi(id);
+      setReviews(reviews.filter((r) => r.id !== id));
+      return;
+    }
     setReviews(saveAdminReviews(reviews.filter((r) => r.id !== id)));
   };
 
-  const saveReply = (e) => {
+  const saveReply = async (e) => {
     e.preventDefault();
     if (!replyTarget) return;
+    if (isFirebaseMode) {
+      const updated = await moderateAdminReviewApi(replyTarget.id, { reply: replyText.trim() });
+      setReviews(reviews.map((r) => (r.id === replyTarget.id ? updated : r)));
+      setReplyTarget(null);
+      setReplyText('');
+      return;
+    }
     setReviews(
       saveAdminReviews(
         reviews.map((r) => (r.id === replyTarget.id ? { ...r, reply: replyText.trim() } : r))
@@ -486,33 +542,34 @@ const NOTIFICATION_TEMPLATES = [
     type: 'Order Status Update',
     channel: 'WhatsApp',
     title: 'Your garment has entered Stitching stage at SHAPE Studio',
-    sampleRecipient: 'Arjun Mehta (#TS2026)',
+    sampleRecipient: '',
   },
   {
     id: 'tpl-2',
     type: 'Appointment Reminder',
     channel: 'Email',
     title: 'Reminder: Trial Fitting tomorrow at SHAPE Atelier',
-    sampleRecipient: 'Priya Sharma (APT-409)',
+    sampleRecipient: '',
   },
   {
     id: 'tpl-3',
     type: 'Ready for Collection',
     channel: 'WhatsApp',
     title: 'Your bespoke order passed Quality Check and is ready for pickup',
-    sampleRecipient: 'Rohan Kapoor (#TS2028)',
+    sampleRecipient: '',
   },
   {
     id: 'tpl-4',
     type: 'Review Request',
     channel: 'Email',
     title: 'How did your SHAPE bespoke garment fit? Share your review',
-    sampleRecipient: 'Arjun Mehta (#TS2025)',
+    sampleRecipient: '',
   },
 ];
 
 export function AdminNotificationsPage() {
-  const [items, setItems] = useState(() => getAdminNotifications());
+  const { isFirebaseMode } = useAuth();
+  const [items, setItems] = useState(() => (isFirebaseMode ? [] : getAdminNotifications()));
   const [tab, setTab] = useState('All');
   const [composeOpen, setComposeOpen] = useState(false);
   const [duplicateAlert, setDuplicateAlert] = useState('');
@@ -523,6 +580,11 @@ export function AdminNotificationsPage() {
     channel: 'Email',
     scheduled: false,
   });
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminNotificationsApi().then(setItems).catch(() => {});
+  }, [isFirebaseMode]);
 
   const filtered = items.filter((n) => tab === 'All' || n.status === tab);
 
@@ -538,8 +600,21 @@ export function AdminNotificationsPage() {
     setComposeOpen(true);
   };
 
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      try {
+        const created = await sendAdminNotificationApi(form);
+        setItems([created, ...items]);
+        setDuplicateAlert('');
+        setComposeOpen(false);
+        setForm({ ...form, title: '', recipient: '' });
+      } catch (err) {
+        setDuplicateAlert(err.message || 'Could not send notification.');
+      }
+      return;
+    }
+
     const isDuplicate = items.some(
       (n) =>
         n.recipient.toLowerCase() === form.recipient.trim().toLowerCase() &&
@@ -702,7 +777,7 @@ export function AdminNotificationsPage() {
               </div>
               <Input
                 label="Recipient"
-                placeholder="e.g., Arjun Mehta (#TS2026)"
+                placeholder="Customer Name or Order ID"
                 value={form.recipient}
                 onChange={(e) => setForm({ ...form, recipient: e.target.value })}
                 required

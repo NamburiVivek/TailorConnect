@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bell,
   Check,
@@ -12,31 +12,43 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Link } from 'react-router-dom';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
+import { firebaseAuth } from '../../firebase/config';
 import { useAuth } from '../../context/AuthContext';
 import {
+  createAddressApi,
   DEFAULT_NOTIFICATION_PREFS,
+  deleteAddressApi,
+  exportCustomerDataApi,
+  fetchAddresses,
   getAddresses,
   getNotificationPrefs,
+  requestCustomerDeletionApi,
   saveAddresses,
   saveNotificationPrefs,
+  updateAddressApi,
+  updateCustomerProfileApi,
+  uploadImageApi,
 } from '../../services/customerService';
 
 export function CustomerSettingsPage() {
-  const { user, updateCustomerProfile } = useAuth();
+  const { user, updateCustomerProfile, isFirebaseMode } = useAuth();
   const [section, setSection] = useState('personal');
   const [savedNotice, setSavedNotice] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
 
   const [personal, setPersonal] = useState({
-    name: user?.name || 'Arjun Mehta',
-    email: user?.email || 'arjun.mehta@example.com',
-    phone: user?.phone || '+91 98450 11223',
-    dob: user?.dob || '1994-06-15',
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    dob: user?.dob || '',
     avatar: user?.avatar || '',
+    avatarPublicId: user?.avatarPublicId || '',
   });
 
-  const [addresses, setAddresses] = useState(() => getAddresses());
+  const [addresses, setAddresses] = useState(() => (isFirebaseMode ? [] : getAddresses()));
   const [addrModalOpen, setAddrModalOpen] = useState(false);
   const [newAddr, setNewAddr] = useState({
     label: '',
@@ -47,6 +59,25 @@ export function CustomerSettingsPage() {
     state: 'Karnataka',
     pincode: '',
   });
+
+  useEffect(() => {
+    if (!user) return;
+    setPersonal((prev) => ({
+      ...prev,
+      name: user.name || prev.name,
+      email: user.email || prev.email,
+      phone: user.phone ?? prev.phone,
+      dob: user.dob ?? prev.dob,
+      avatar: user.avatar ?? prev.avatar,
+    }));
+  }, [user]);
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAddresses()
+      .then((list) => setAddresses(list))
+      .catch(() => {});
+  }, [isFirebaseMode]);
 
   const [prefs, setPrefs] = useState({
     fit: user?.stylePreferences?.fit || 'Regular Fit',
@@ -59,13 +90,25 @@ export function CustomerSettingsPage() {
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
   const [pwError, setPwError] = useState('');
 
-  const LOGIN_ACTIVITY = [
-    { device: 'Chrome on Windows • Bengaluru', time: 'Active now', current: true },
-    { device: 'Safari on iPhone • Bengaluru', time: '16 Dec 2026 • 07:42 PM', current: false },
-    { device: 'Chrome on MacBook • Bengaluru', time: '11 Dec 2026 • 11:15 AM', current: false },
-  ];
+  const LOGIN_ACTIVITY = isFirebaseMode && firebaseAuth?.currentUser
+    ? [
+        {
+          device: 'Current Browser Session',
+          time: firebaseAuth.currentUser.metadata?.lastSignInTime
+            ? `Signed in ${new Date(firebaseAuth.currentUser.metadata.lastSignInTime).toLocaleString()}`
+            : 'Active now',
+          current: true,
+        },
+      ]
+    : [
+        {
+          device: 'Current Browser Session',
+          time: 'Active now',
+          current: true,
+        },
+      ];
 
-  const handlePasswordChange = (e) => {
+  const handlePasswordChange = async (e) => {
     e.preventDefault();
     if (!pwForm.current) {
       setPwError('Enter your current password.');
@@ -80,6 +123,21 @@ export function CustomerSettingsPage() {
       return;
     }
     setPwError('');
+
+    if (isFirebaseMode && firebaseAuth?.currentUser) {
+      try {
+        const cred = EmailAuthProvider.credential(
+          firebaseAuth.currentUser.email,
+          pwForm.current
+        );
+        await reauthenticateWithCredential(firebaseAuth.currentUser, cred);
+        await updatePassword(firebaseAuth.currentUser, pwForm.next);
+      } catch (err) {
+        setPwError(err.message || 'Could not update password. Check your current password.');
+        return;
+      }
+    }
+
     setPwForm({ current: '', next: '', confirm: '' });
     flashSaved('Account password updated.');
   };
@@ -89,9 +147,32 @@ export function CustomerSettingsPage() {
     setTimeout(() => setSavedNotice(''), 2500);
   };
 
-  const handleAvatarChange = (e) => {
+  const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (isFirebaseMode) {
+      setAvatarUploading(true);
+      try {
+        const uploaded = await uploadImageApi(file, 'avatar');
+        setPersonal((prev) => ({
+          ...prev,
+          avatar: uploaded.url,
+          avatarPublicId: uploaded.publicId,
+        }));
+        await updateCustomerProfileApi({
+          avatarUrl: uploaded.url,
+          avatarPublicId: uploaded.publicId,
+        });
+        updateCustomerProfile({ avatar: uploaded.url, avatarPublicId: uploaded.publicId });
+        flashSaved('Profile photo uploaded.');
+      } catch (err) {
+        flashSaved(err.message || 'Photo upload failed.');
+      } finally {
+        setAvatarUploading(false);
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       setPersonal((prev) => ({ ...prev, avatar: String(reader.result || '') }));
@@ -99,8 +180,22 @@ export function CustomerSettingsPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSavePersonal = (e) => {
+  const handleSavePersonal = async (e) => {
     e.preventDefault();
+    if (isFirebaseMode) {
+      try {
+        await updateCustomerProfileApi({
+          name: personal.name,
+          phone: personal.phone,
+          dob: personal.dob,
+          avatarUrl: personal.avatar || '',
+          avatarPublicId: personal.avatarPublicId || '',
+        });
+      } catch (err) {
+        flashSaved(err.message || 'Failed to save personal details.');
+        return;
+      }
+    }
     updateCustomerProfile({
       name: personal.name,
       email: personal.email,
@@ -111,18 +206,33 @@ export function CustomerSettingsPage() {
     flashSaved('Personal details saved.');
   };
 
-  const handleAddAddress = (e) => {
+  const handleAddAddress = async (e) => {
     e.preventDefault();
-    const next = [
-      ...addresses,
-      {
-        ...newAddr,
-        id: `addr-${Date.now()}`,
-        isDefaultDelivery: addresses.length === 0,
-        isDefaultBilling: addresses.length === 0,
-      },
-    ];
-    setAddresses(saveAddresses(next));
+    if (isFirebaseMode) {
+      try {
+        await createAddressApi({
+          ...newAddr,
+          recipient: newAddr.recipient || personal.name,
+          phone: newAddr.phone || personal.phone,
+        });
+        const refreshed = await fetchAddresses();
+        setAddresses(refreshed);
+      } catch (err) {
+        flashSaved(err.message || 'Failed to save address.');
+        return;
+      }
+    } else {
+      const next = [
+        ...addresses,
+        {
+          ...newAddr,
+          id: `addr-${Date.now()}`,
+          isDefaultDelivery: addresses.length === 0,
+          isDefaultBilling: addresses.length === 0,
+        },
+      ];
+      setAddresses(saveAddresses(next));
+    }
     setNewAddr({
       label: '',
       recipient: personal.name,
@@ -135,22 +245,41 @@ export function CustomerSettingsPage() {
     setAddrModalOpen(false);
   };
 
-  const handleSetDefaultDelivery = (id) => {
+  const handleSetDefaultDelivery = async (id) => {
+    if (isFirebaseMode) {
+      await updateAddressApi(id, { isDefaultDelivery: true, isDefaultBilling: true });
+      setAddresses(await fetchAddresses());
+      return;
+    }
     setAddresses(saveAddresses(addresses.map((a) => ({ ...a, isDefaultDelivery: a.id === id }))));
   };
 
-  const handleDeleteAddress = (id) => {
+  const handleDeleteAddress = async (id) => {
+    if (isFirebaseMode) {
+      await deleteAddressApi(id);
+      setAddresses(await fetchAddresses());
+      return;
+    }
     setAddresses(saveAddresses(addresses.filter((a) => a.id !== id)));
   };
 
-  const handleSavePrefs = () => {
+  const handleSavePrefs = async () => {
+    const nextPrefs = {
+      ...(user?.stylePreferences || {}),
+      fit: prefs.fit,
+      styles: prefs.styles,
+      fabrics: prefs.fabrics,
+    };
+    if (isFirebaseMode) {
+      try {
+        await updateCustomerProfileApi({ stylePreferences: nextPrefs });
+      } catch (err) {
+        flashSaved(err.message || 'Failed to save preferences.');
+        return;
+      }
+    }
     updateCustomerProfile({
-      stylePreferences: {
-        ...(user?.stylePreferences || {}),
-        fit: prefs.fit,
-        styles: prefs.styles,
-        fabrics: prefs.fabrics,
-      },
+      stylePreferences: nextPrefs,
     });
     flashSaved('Tailoring preferences updated.');
   };
@@ -220,8 +349,8 @@ export function CustomerSettingsPage() {
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-navy">Profile Picture</p>
               <label className="inline-flex cursor-pointer items-center rounded-xl border border-sand bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:border-bronze">
-                Upload Photo
-                <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                {avatarUploading ? 'Uploading...' : 'Upload Photo'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarChange} disabled={avatarUploading} className="hidden" />
               </label>
             </div>
           </div>
@@ -469,14 +598,35 @@ export function CustomerSettingsPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => flashSaved('Data export prepared for download.')}
+                  onClick={async () => {
+                    if (isFirebaseMode) {
+                      const exported = await exportCustomerDataApi();
+                      const blob = new Blob([JSON.stringify(exported, null, 2)], {
+                        type: 'application/json',
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'shape-my-account-data.json';
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }
+                    flashSaved('Data export prepared for download.');
+                  }}
                 >
                   Download My Data
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => flashSaved('Deletion request workflow available after Firebase Auth.')}
+                  onClick={async () => {
+                    if (isFirebaseMode) {
+                      await requestCustomerDeletionApi();
+                      flashSaved('Account deletion request submitted.');
+                    } else {
+                      flashSaved('Deletion request workflow available after Firebase Auth.');
+                    }
+                  }}
                 >
                   Request Account Deletion
                 </Button>
@@ -546,17 +696,36 @@ export function CustomerSettingsPage() {
 }
 
 export function CustomerNotificationsPage() {
-  const [prefs, setPrefs] = useState(() => getNotificationPrefs());
+  const { user, isFirebaseMode, updateCustomerProfile } = useAuth();
+  const [prefs, setPrefs] = useState(() =>
+    isFirebaseMode && user?.notificationPrefs ? user.notificationPrefs : getNotificationPrefs()
+  );
   const [statusMsg, setStatusMsg] = useState('');
 
-  const handleSave = () => {
-    saveNotificationPrefs(prefs);
+  const handleSave = async () => {
+    if (isFirebaseMode) {
+      try {
+        await updateCustomerProfileApi({ notificationPrefs: prefs });
+        updateCustomerProfile({ notificationPrefs: prefs });
+      } catch (err) {
+        setStatusMsg(err.message || 'Could not save preferences.');
+        return;
+      }
+    } else {
+      saveNotificationPrefs(prefs);
+    }
     setStatusMsg('Notification preferences saved.');
     setTimeout(() => setStatusMsg(''), 2500);
   };
 
-  const handleReset = () => {
-    setPrefs(saveNotificationPrefs(DEFAULT_NOTIFICATION_PREFS));
+  const handleReset = async () => {
+    if (isFirebaseMode) {
+      await updateCustomerProfileApi({ notificationPrefs: DEFAULT_NOTIFICATION_PREFS });
+      updateCustomerProfile({ notificationPrefs: DEFAULT_NOTIFICATION_PREFS });
+      setPrefs(DEFAULT_NOTIFICATION_PREFS);
+    } else {
+      setPrefs(saveNotificationPrefs(DEFAULT_NOTIFICATION_PREFS));
+    }
     setStatusMsg('Preferences reset to defaults.');
     setTimeout(() => setStatusMsg(''), 2500);
   };

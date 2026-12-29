@@ -1,12 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Search, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
-import { getFabrics } from '../../services/catalogService';
+import { useAuth } from '../../context/AuthContext';
+import { fetchPublicFabrics, getFabrics } from '../../services/catalogService';
 
 export function FabricsPage() {
-  const fabrics = useMemo(() => getFabrics(), []);
+  const { isFirebaseMode } = useAuth();
+  const [fabrics, setFabrics] = useState(() => (isFirebaseMode ? [] : getFabrics()));
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchPublicFabrics().then((items) => setFabrics(items));
+  }, [isFirebaseMode]);
 
   const [material, setMaterial] = useState('All');
   const [availability, setAvailability] = useState('All');

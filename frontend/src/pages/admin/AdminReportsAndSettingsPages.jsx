@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Download, Plus, Printer, ShieldCheck, X } from 'lucide-react';
 import {
   Bar,
@@ -12,15 +12,21 @@ import {
   YAxis,
 } from 'recharts';
 import { Button, Card, Eyebrow, Input } from '../../components/ui';
-import { REVENUE_SERIES } from '../../data/mockAdminData';
+import { useAuth } from '../../context/AuthContext';
 import {
   exportCsvRows,
+  fetchAdminCustomersApi,
+  fetchAdminInventoryApi,
+  fetchAdminOrdersApi,
+  fetchAdminPaymentsApi,
+  fetchAdminSettingsApi,
   getAdminCustomers,
   getAdminOrders,
   getAdminPayments,
   getAdminUsers,
   getInventory,
   getShopSettings,
+  saveAdminSettingsApi,
   saveAdminUsers,
   saveShopSettings,
 } from '../../services/adminService';
@@ -28,14 +34,23 @@ import {
 const REPORT_TABS = ['Overview', 'Sales', 'Order', 'Customer', 'Inventory'];
 
 export function AdminReportsPage() {
+  const { isFirebaseMode } = useAuth();
   const [reportTab, setReportTab] = useState('Overview');
-  const orders = useMemo(() => getAdminOrders(), []);
-  const customers = useMemo(() => getAdminCustomers(), []);
-  const payments = useMemo(() => getAdminPayments(), []);
-  const inventory = useMemo(() => getInventory(), []);
+  const [orders, setOrders] = useState(() => (isFirebaseMode ? [] : getAdminOrders()));
+  const [customers, setCustomers] = useState(() => (isFirebaseMode ? [] : getAdminCustomers()));
+  const [payments, setPayments] = useState(() => (isFirebaseMode ? [] : getAdminPayments()));
+  const [inventory, setInventory] = useState(() => (isFirebaseMode ? [] : getInventory()));
+
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminOrdersApi().then(setOrders).catch(() => {});
+    fetchAdminCustomersApi().then(setCustomers).catch(() => {});
+    fetchAdminPaymentsApi().then(setPayments).catch(() => {});
+    fetchAdminInventoryApi().then((d) => setInventory(d.items || [])).catch(() => {});
+  }, [isFirebaseMode]);
 
   const totalRevenue = payments
-    .filter((p) => p.status === 'Received')
+    .filter((p) => p.status === 'Received' || p.status === 'Successful')
     .reduce((s, p) => s + p.amount, 0);
 
   const avgOrderValue =
@@ -51,11 +66,31 @@ export function AdminReportsPage() {
     return Object.entries(map).map(([category, value]) => ({ category, value }));
   }, [orders]);
 
+  const monthlyRevenueSeries = useMemo(() => {
+    const map = new Map();
+    for (const o of orders) {
+      const period = (o.orderDate || o.date || 'Current').slice(-8);
+      const row = map.get(period) || { period, received: 0, completed: 0, revenue: 0 };
+      row.received += 1;
+      if (o.status === 'completed') row.completed += 1;
+      map.set(period, row);
+    }
+    for (const p of payments) {
+      if (p.status !== 'Received' && p.status !== 'Successful') continue;
+      const period = (p.date || 'Current').slice(-8);
+      const row = map.get(period) || { period, received: 0, completed: 0, revenue: 0 };
+      row.revenue += Number(p.amount) || 0;
+      map.set(period, row);
+    }
+    const list = Array.from(map.values());
+    return list.length > 0 ? list : [{ period: 'Current', received: 0, completed: 0, revenue: 0 }];
+  }, [orders, payments]);
+
   const handleExportReport = () => {
     exportCsvRows(
       `shape-${reportTab.toLowerCase()}-report.csv`,
       ['Period', 'Orders Received', 'Orders Completed', 'Revenue (INR)'],
-      REVENUE_SERIES.Monthly.map((r) => [r.period, r.received, r.completed, r.revenue])
+      monthlyRevenueSeries.map((r) => [r.period, r.received, r.completed, r.revenue])
     );
   };
 
@@ -133,7 +168,7 @@ export function AdminReportsPage() {
           </h2>
           <div className="mt-4 h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={REVENUE_SERIES.Monthly}>
+              <LineChart data={monthlyRevenueSeries}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E9E2D8" />
                 <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#00131E' }} />
                 <YAxis tick={{ fontSize: 11, fill: '#00131E' }} />
@@ -175,6 +210,7 @@ export function AdminReportsPage() {
 const ALL_PERMISSIONS = ['Orders', 'Production', 'Appointments', 'Inventory', 'Payments', 'Settings'];
 
 export function AdminSettingsPage() {
+  const { isFirebaseMode } = useAuth();
   const [settings, setSettings] = useState(() => getShopSettings());
   const [users, setUsers] = useState(() => getAdminUsers());
   const [tab, setTab] = useState('shop');
@@ -187,9 +223,18 @@ export function AdminSettingsPage() {
     permissions: ['Orders', 'Production'],
   });
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    if (!isFirebaseMode) return;
+    fetchAdminSettingsApi().then((s) => s && setSettings((prev) => ({ ...prev, ...s }))).catch(() => {});
+  }, [isFirebaseMode]);
+
+  const handleSave = async (e) => {
     e?.preventDefault();
-    saveShopSettings(settings);
+    if (isFirebaseMode) {
+      await saveAdminSettingsApi(settings);
+    } else {
+      saveShopSettings(settings);
+    }
     setSavedBanner('Shop settings saved successfully.');
     setTimeout(() => setSavedBanner(''), 2500);
   };
