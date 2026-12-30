@@ -32,6 +32,7 @@ export function CreateCustomOrderPage() {
     const list = getMeasurementHistory();
     return list.find((m) => m.isCurrent) || list[0] || null;
   });
+  const [measurementsLoading, setMeasurementsLoading] = useState(isFirebaseMode);
 
   useEffect(() => {
     if (!isFirebaseMode) return;
@@ -57,7 +58,8 @@ export function CreateCustomOrderPage() {
       .then((list) => {
         setLatestMeasurement(list.find((m) => m.isCurrent) || list[0] || null);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setMeasurementsLoading(false));
   }, [isFirebaseMode]);
 
   const [submitMode, setSubmitMode] = useState('order'); // 'order' | 'quote'
@@ -109,20 +111,31 @@ export function CreateCustomOrderPage() {
     }
   };
 
+  const MEASUREMENT_KEYS = ['height', 'weight', 'chest', 'waist', 'hips', 'shoulder', 'sleeveLength', 'neck'];
+  const hasValidMeasurement = Boolean(
+    latestMeasurement &&
+      MEASUREMENT_KEYS.some((k) => String(latestMeasurement[k] || '').trim().length > 0)
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
-    const measurementSnapshot = latestMeasurement
-      ? {
-          chest: `${latestMeasurement.chest} ${latestMeasurement.unit}`,
-          waist: `${latestMeasurement.waist} ${latestMeasurement.unit}`,
-          hips: `${latestMeasurement.hips} ${latestMeasurement.unit}`,
-          shoulder: `${latestMeasurement.shoulder} ${latestMeasurement.unit}`,
-          sleeveLength: `${latestMeasurement.sleeveLength} ${latestMeasurement.unit}`,
-          neck: `${latestMeasurement.neck} ${latestMeasurement.unit}`,
-        }
-      : { status: 'To be measured at studio' };
+    if (submitMode === 'order' && !hasValidMeasurement) {
+      setErrorMsg('Please add your body measurements in My Measurements before placing a custom order.');
+      return;
+    }
+
+    const unit = latestMeasurement?.unit || 'cm';
+    const measurementSnapshot = {};
+    if (latestMeasurement) {
+      MEASUREMENT_KEYS.forEach((key) => {
+        const val = String(latestMeasurement[key] || '').trim();
+        if (!val) return;
+        const suffix = key === 'weight' ? (unit === 'in' ? 'lbs' : 'kg') : unit;
+        measurementSnapshot[key] = `${val} ${suffix}`;
+      });
+    }
 
     if (isFirebaseMode) {
       setSubmitting(true);
@@ -363,26 +376,45 @@ export function CreateCustomOrderPage() {
 
           <div>
             <Eyebrow>Step 3 • Measurements &amp; Notes</Eyebrow>
-            <div className="mt-3 rounded-xl border border-sand/80 bg-cream-light/70 p-4 text-xs">
+            <div
+              className={`mt-3 rounded-xl border p-4 text-xs ${
+                !measurementsLoading && !hasValidMeasurement
+                  ? 'border-[#E6B3B3] bg-status-cancelled/60'
+                  : 'border-sand/80 bg-cream-light/70'
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-navy">
                   <Ruler className="h-4 w-4 text-bronze" />
-                  {latestMeasurement
-                    ? `Current Profile (${latestMeasurement.date})`
-                    : 'No saved measurements'}
+                  {measurementsLoading
+                    ? 'Checking saved measurements...'
+                    : hasValidMeasurement
+                      ? `Current Profile (${latestMeasurement.date})`
+                      : 'Measurements Required'}
                 </span>
                 <Link
                   to="/account/measurements"
                   className="font-semibold text-bronze hover:underline"
                 >
-                  Update Measurements
+                  {hasValidMeasurement ? 'Update Measurements' : 'Add Measurements Now →'}
                 </Link>
               </div>
-              {latestMeasurement ? (
+              {hasValidMeasurement ? (
                 <p className="mt-2 text-navy/70">
-                  Chest {latestMeasurement.chest} • Waist {latestMeasurement.waist} • Hips{' '}
-                  {latestMeasurement.hips} • Shoulder {latestMeasurement.shoulder} • Sleeve{' '}
-                  {latestMeasurement.sleeveLength} ({latestMeasurement.unit})
+                  {[
+                    latestMeasurement.chest && `Chest ${latestMeasurement.chest}`,
+                    latestMeasurement.waist && `Waist ${latestMeasurement.waist}`,
+                    latestMeasurement.hips && `Hips ${latestMeasurement.hips}`,
+                    latestMeasurement.shoulder && `Shoulder ${latestMeasurement.shoulder}`,
+                    latestMeasurement.sleeveLength && `Sleeve ${latestMeasurement.sleeveLength}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}{' '}
+                  ({latestMeasurement.unit || 'cm'})
+                </p>
+              ) : !measurementsLoading ? (
+                <p className="mt-2 font-medium text-status-cancelled-text">
+                  Custom orders cannot be placed without saved body measurements. Click &ldquo;Add Measurements Now&rdquo; to save your measurements first.
                 </p>
               ) : null}
             </div>
@@ -484,7 +516,15 @@ export function CreateCustomOrderPage() {
             </div>
           ) : null}
 
-          <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={
+              submitting ||
+              (submitMode === 'order' && (measurementsLoading || !hasValidMeasurement))
+            }
+          >
             <Check className="h-4 w-4" />
             {submitting
               ? 'Submitting...'

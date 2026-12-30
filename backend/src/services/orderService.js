@@ -26,6 +26,38 @@ const DEFAULT_QC_CHECKLIST = {
   customerInstructions: false,
 };
 
+const BODY_MEASUREMENT_KEYS = [
+  'height',
+  'weight',
+  'chest',
+  'waist',
+  'hips',
+  'shoulder',
+  'sleeveLength',
+  'neck',
+];
+
+function hasRealMeasurements(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return false;
+  return BODY_MEASUREMENT_KEYS.some((key) => {
+    const raw = String(snapshot[key] ?? '').trim();
+    if (!raw) return false;
+    return !/^(undefined|null|tbd|none|n\/a)/i.test(raw);
+  });
+}
+
+function buildSnapshotFromMeasurementDoc(docData = {}) {
+  const unit = docData.unit || 'cm';
+  const snapshot = {};
+  for (const key of BODY_MEASUREMENT_KEYS) {
+    const val = String(docData[key] ?? '').trim();
+    if (!val) continue;
+    const suffix = key === 'weight' ? (unit === 'in' ? 'lbs' : 'kg') : unit;
+    snapshot[key] = `${val} ${suffix}`;
+  }
+  return snapshot;
+}
+
 function formatDisplayDate(dateInput) {
   if (!dateInput) {
     return new Date().toLocaleDateString('en-GB', {
@@ -117,6 +149,37 @@ export async function createCustomerOrderRecord(
   const userSnap = await db.collection('users').doc(authContext.uid).get();
   const userProfile = userSnap.exists ? userSnap.data() : {};
 
+  let resolvedMeasurements = hasRealMeasurements(payload.measurementsSnapshot)
+    ? payload.measurementsSnapshot
+    : null;
+  let resolvedMeasurementDate = payload.measurementDate || '';
+
+  if (!resolvedMeasurements) {
+    const measSnap = await db
+      .collection('measurements')
+      .where('userId', '==', authContext.uid)
+      .get();
+    if (!measSnap.empty) {
+      const sorted = measSnap.docs
+        .map((d) => d.data())
+        .sort((a, b) => Number(Boolean(b.isCurrent)) - Number(Boolean(a.isCurrent)));
+      const currentMeas = sorted.find((m) => hasRealMeasurements(m)) || sorted[0];
+      const built = buildSnapshotFromMeasurementDoc(currentMeas);
+      if (hasRealMeasurements(built)) {
+        resolvedMeasurements = built;
+        resolvedMeasurementDate = currentMeas.date || resolvedMeasurementDate || 'Saved Profile';
+      }
+    }
+  }
+
+  if (!resolvedMeasurements) {
+    throw new ApiError(
+      400,
+      'Body measurements are required before placing a custom order. Please add your measurements first.',
+      'MEASUREMENTS_REQUIRED'
+    );
+  }
+
   const orderNum = `TS${Math.floor(2030 + Math.random() * 7900)}`;
   const ref = db.collection('orders').doc(orderNum);
   const displayDate = formatDisplayDate();
@@ -142,9 +205,9 @@ export async function createCustomerOrderRecord(
     occasion: payload.occasion || 'Formal',
     customizations: payload.customizations || {},
     referenceImages: payload.referenceImages || [],
-    measurementDate: payload.measurementDate || 'Pending Studio Measurement',
-    measurementsSnapshot: payload.measurementsSnapshot || {},
-    measurements: payload.measurementsSnapshot || {},
+    measurementDate: resolvedMeasurementDate || 'Saved Profile',
+    measurementsSnapshot: resolvedMeasurements,
+    measurements: resolvedMeasurements,
     estimatedPrice: estimated,
     agreedTotal: null,
     price: estimated,

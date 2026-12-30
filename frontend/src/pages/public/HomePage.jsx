@@ -430,8 +430,7 @@ export function HomePage() {
 
         <div className="relative mx-auto flex min-h-[480px] max-w-7xl flex-col justify-between px-4 py-12 sm:px-6 lg:min-h-[600px] lg:px-8 lg:py-20">
           <div className="max-w-xl">
-            <Eyebrow light>Crafted Around You • Bespoke Atelier</Eyebrow>
-            <h1 className="mt-5 font-serif text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-[4.5rem]">
+            <h1 className="font-serif text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-[4.5rem]">
               Your Style.
               <br />
               <span className="italic font-medium text-gold-light">Your Fit.</span>

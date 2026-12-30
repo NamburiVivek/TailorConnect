@@ -141,7 +141,21 @@ test('Module 5: Order placement, Price Negotiation, Quotation Sync, Internal Not
 
   const { baseUrl, close } = await startTestServer(app);
   try {
-    // 1. Customer places custom order with reference image
+    // 0. Customer without saved measurements or measurementsSnapshot cannot place order -> 400
+    const noMeasRes = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer cust-1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        garmentName: 'Savile Midnight Suit',
+        category: 'Suits & Blazers',
+        fabric: 'Super 120s Wool',
+        estimatedPrice: 18500,
+      }),
+    });
+    assert.equal(noMeasRes.status, 400);
+    assert.equal((await noMeasRes.json()).code, 'MEASUREMENTS_REQUIRED');
+
+    // 1. Customer places custom order with valid measurements & reference image
     const orderRes = await fetch(`${baseUrl}/api/orders`, {
       method: 'POST',
       headers: { Authorization: 'Bearer cust-1', 'Content-Type': 'application/json' },
@@ -150,6 +164,7 @@ test('Module 5: Order placement, Price Negotiation, Quotation Sync, Internal Not
         category: 'Suits & Blazers',
         fabric: 'Super 120s Wool',
         estimatedPrice: 18500,
+        measurementsSnapshot: { chest: '100 cm', waist: '84 cm', shoulder: '46 cm' },
         referenceImages: [{ url: 'https://res.cloudinary.com/demo/image/upload/ref1.jpg', name: 'ref1.jpg' }],
       }),
     });
