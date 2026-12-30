@@ -56,7 +56,7 @@ export function AdminLayout() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const { user, logout, isFirebaseMode } = useAuth();
+  const { logout, isFirebaseMode } = useAuth();
   const navigate = useNavigate();
   const [liveOrders, setLiveOrders] = useState([]);
   const [liveCustomers, setLiveCustomers] = useState([]);
@@ -218,10 +218,6 @@ export function AdminLayout() {
             >
               <HelpCircle className="h-4 w-4" />
             </Link>
-            <div className="hidden items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-xs sm:flex">
-              <span className="h-2 w-2 rounded-full bg-success" />
-              <span className="font-medium text-white/90">{user?.name || 'Admin'}</span>
-            </div>
             <button
               type="button"
               onClick={() => setLogoutModalOpen(true)}
@@ -237,7 +233,7 @@ export function AdminLayout() {
 
       <div className="flex flex-1">
         {/* Desktop Admin Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-gold/10 bg-navy-800 lg:block">
+        <aside className="hidden w-64 shrink-0 border-r border-gold/10 bg-navy-800 lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:overflow-y-auto">
           <SidebarList />
         </aside>
 
