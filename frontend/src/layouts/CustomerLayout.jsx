@@ -143,109 +143,113 @@ export function CustomerLayout() {
     <div className="flex min-h-screen flex-col bg-cream text-navy">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-gold/15 bg-navy text-white">
-        <div className="flex h-16 items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
+          {/* Left: Brand Logo + Search Bar */}
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
             <button
               type="button"
               onClick={() => setSidebarOpen((prev) => !prev)}
               aria-label="Toggle customer navigation"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 lg:hidden"
             >
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-            <Link to="/account">
+            <Link to="/account" className="shrink-0">
               <BrandLogo variant="dark" size="sm" />
             </Link>
+
+            {/* Horizontal Search Bar (Desktop / Tablet) */}
+            <div className="relative hidden max-w-xl flex-1 md:block">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-light/70" />
+              <input
+                id="customer-global-search"
+                type="search"
+                value={query}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search your orders or designs..."
+                className={`w-full rounded-xl border bg-navy-800/90 py-2 pl-10 pr-16 text-xs text-white placeholder:text-white/45 focus:outline-none ${
+                  searchFocused ? 'border-gold-light' : 'border-white/15'
+                }`}
+              />
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-white/60">
+                Ctrl+K
+              </kbd>
+
+              {query.trim() && searchFocused ? (
+                <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-2xl border border-gold/25 bg-navy-800 p-2 text-xs shadow-elevated">
+                  {searchHits.length === 0 ? (
+                    <p className="px-3 py-2 text-white/60">No matching orders or designs.</p>
+                  ) : (
+                    searchHits.map((hit) => (
+                      <button
+                        key={`${hit.type}-${hit.id}`}
+                        type="button"
+                        onMouseDown={() => {
+                          setQuery('');
+                          navigate(hit.to);
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-white/10"
+                      >
+                        <span className="font-medium text-white">{hit.title}</span>
+                        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-light">
+                          {hit.type}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
 
-          <nav className="hidden shrink-0 items-center gap-5 lg:flex">
-            {TOP_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                className={({ isActive }) =>
-                  `relative whitespace-nowrap py-1 text-sm font-medium transition ${
-                    isActive
-                      ? 'text-gold-light after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:bg-gold-light'
-                      : 'text-white/75 hover:text-gold-light'
-                  }`
-                }
+          {/* Right: Navigation Links + Actions */}
+          <div className="flex shrink-0 items-center gap-4 lg:gap-5">
+            <nav className="hidden shrink-0 items-center gap-5 lg:flex">
+              {TOP_LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.end}
+                  className={({ isActive }) =>
+                    `relative whitespace-nowrap py-1 text-sm font-medium transition ${
+                      isActive
+                        ? 'text-gold-light after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:bg-gold-light'
+                        : 'text-white/75 hover:text-gold-light'
+                    }`
+                  }
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search orders and designs"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light md:hidden"
               >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
-
-          {/* Horizontal Search Bar (Desktop / Tablet) */}
-          <div className="relative mx-4 hidden max-w-xl flex-1 md:block">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-light/70" />
-            <input
-              id="customer-global-search"
-              type="search"
-              value={query}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search your orders or designs..."
-              className={`w-full rounded-xl border bg-navy-800/90 py-2 pl-10 pr-16 text-xs text-white placeholder:text-white/45 focus:outline-none ${
-                searchFocused ? 'border-gold-light' : 'border-white/15'
-              }`}
-            />
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-white/60">
-              Ctrl+K
-            </kbd>
-
-            {query.trim() && searchFocused ? (
-              <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-2xl border border-gold/25 bg-navy-800 p-2 text-xs shadow-elevated">
-                {searchHits.length === 0 ? (
-                  <p className="px-3 py-2 text-white/60">No matching orders or designs.</p>
-                ) : (
-                  searchHits.map((hit) => (
-                    <button
-                      key={`${hit.type}-${hit.id}`}
-                      type="button"
-                      onMouseDown={() => {
-                        setQuery('');
-                        navigate(hit.to);
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-white/10"
-                    >
-                      <span className="font-medium text-white">{hit.title}</span>
-                      <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-light">
-                        {hit.type}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search orders and designs"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light md:hidden"
-            >
-              <Search className="h-4 w-4" />
-            </button>
-            <Link
-              to="/account/notifications"
-              aria-label="Notifications"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light"
-            >
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold-light" />
-            </Link>
-            <Link
-              to="/account/settings"
-              className="flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white/90 hover:border-gold/40"
-            >
-              <User className="h-3.5 w-3.5 text-gold-light" />
-              <span className="hidden sm:inline">{user?.name || 'Customer'}</span>
-            </Link>
+                <Search className="h-4 w-4" />
+              </button>
+              <Link
+                to="/account/notifications"
+                aria-label="Notifications"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light"
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold-light" />
+              </Link>
+              <Link
+                to="/account/settings"
+                className="flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white/90 hover:border-gold/40"
+              >
+                <User className="h-3.5 w-3.5 text-gold-light" />
+                <span className="hidden sm:inline">{user?.name || 'Customer'}</span>
+              </Link>
+            </div>
           </div>
         </div>
       </header>
