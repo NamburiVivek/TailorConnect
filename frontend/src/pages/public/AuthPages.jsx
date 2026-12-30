@@ -272,24 +272,24 @@ export function LoginPage() {
   };
 
   return (
-    <div className="bg-navy py-12 text-white sm:py-16">
-      <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-6">
+    <div className="flex min-h-[calc(100vh-4.5rem)] items-center bg-navy py-10 text-white sm:py-14">
+      <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-6 sm:px-8 lg:grid-cols-12 lg:gap-16">
+        <div className="space-y-6 lg:col-span-6">
           <Eyebrow light>Member Portal</Eyebrow>
-          <h1 className="font-serif text-4xl font-semibold leading-tight sm:text-5xl">
+          <h1 className="font-serif text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
             Welcome Back to Your <span className="text-gold-light">SHAPE</span> Wardrobe
           </h1>
-          <p className="text-sm leading-relaxed text-white/75">
+          <p className="max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
             Sign in to view your saved measurements, track garments in production, reschedule
             fittings, and manage invoices.
           </p>
-          <div className="space-y-3 pt-2">
+          <div className="space-y-4 pt-2">
             {REGISTER_BENEFITS.map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.text} className="flex items-center gap-3 text-sm text-white/85">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-gold/30 bg-navy-800 text-gold-light">
-                    <Icon className="h-4 w-4" />
+                <div key={item.text} className="flex items-center gap-3.5 text-base text-white/85">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-navy-800 text-gold-light">
+                    <Icon className="h-5 w-5" />
                   </div>
                   <span>{item.text}</span>
                 </div>
@@ -299,24 +299,24 @@ export function LoginPage() {
         </div>
 
         <div className="lg:col-span-6">
-          <Card className="bg-cream-light text-navy">
+          <Card padding="p-7 sm:p-10" className="bg-cream-light text-navy shadow-elevated">
             <div className="text-center">
               <Eyebrow>Customer Access</Eyebrow>
-              <h2 className="mt-2 font-serif text-3xl font-semibold">Sign In</h2>
-              <p className="mt-1 text-xs text-navy/60">
+              <h2 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">Sign In</h2>
+              <p className="mt-1.5 text-sm text-navy/65">
                 Access your bespoke tailoring dashboard and saved measurements.
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
               {loginError ? (
-                <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3.5 py-2.5 text-xs font-medium text-status-cancelled-text">
+                <div className="rounded-xl border border-[#E6B3B3] bg-status-cancelled px-4 py-3 text-sm font-medium text-status-cancelled-text">
                   {loginError}
                 </div>
               ) : null}
 
               {loginInfo ? (
-                <div className="rounded-xl border border-[#9FD0B0] bg-status-completed px-3.5 py-2.5 text-xs font-medium text-status-completed-text">
+                <div className="rounded-xl border border-[#9FD0B0] bg-status-completed px-4 py-3 text-sm font-medium text-status-completed-text">
                   {loginInfo}
                 </div>
               ) : null}
@@ -335,10 +335,11 @@ export function LoginPage() {
                 }}
                 placeholder="name@example.com"
                 icon={Mail}
+                className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
               />
 
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-navy/80">Password</span>
+                <span className="mb-1.5 block text-sm font-semibold text-navy/80">Password</span>
                 <div className="relative flex items-center">
                   <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-bronze/80" />
                   <input
@@ -346,7 +347,7 @@ export function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-xl border border-sand bg-cream-light/60 py-2.5 pl-10 pr-10 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/25"
+                    className="w-full rounded-xl border border-sand bg-cream-light/60 py-3 pl-10 pr-10 text-base text-navy placeholder:text-navy/40 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/25"
                   />
                   <button
                     type="button"
@@ -362,14 +363,14 @@ export function LoginPage() {
               {isFirebaseMode && otpStep ? (
                 <div className="space-y-3 rounded-xl border border-gold/50 bg-gold-pale/40 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
                       <ShieldCheck className="h-4 w-4 text-bronze" /> Login OTP Verification
                     </span>
                     <button
                       type="button"
                       disabled={otpCooldown > 0 || submitting}
                       onClick={handleSendLoginOtp}
-                      className="text-xs font-semibold text-bronze underline disabled:opacity-50"
+                      className="text-sm font-semibold text-bronze underline disabled:opacity-50"
                     >
                       {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
                     </button>
@@ -381,6 +382,7 @@ export function LoginPage() {
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="Enter 6-digit OTP"
+                    className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
                   />
                 </div>
               ) : null}
@@ -393,13 +395,13 @@ export function LoginPage() {
                     setResetErr('');
                     setResetMode('forgot');
                   }}
-                  className="text-xs font-semibold text-bronze hover:underline"
+                  className="text-sm font-semibold text-bronze hover:underline"
                 >
                   Forgot your password?
                 </button>
               </div>
 
-              <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+              <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting}>
                 {submitting
                   ? otpStep
                     ? 'Verifying OTP & Signing In...'
@@ -413,7 +415,7 @@ export function LoginPage() {
               </Button>
             </form>
 
-            <p className="mt-5 text-center text-xs text-navy/70">
+            <p className="mt-6 text-center text-sm text-navy/70">
               New to SHAPE?{' '}
               <Link to="/register" className="font-semibold text-bronze underline">
                 Create an Account
@@ -730,29 +732,29 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4.5rem)] bg-navy py-10 text-white sm:py-14">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <div className="flex min-h-[calc(100vh-4.5rem)] items-center bg-navy py-10 text-white sm:py-14">
+      <div className="mx-auto w-full max-w-7xl px-6 sm:px-8">
         {/* STEP 1: Split Layout (Create Account) */}
         {step === 1 ? (
-          <div className="grid items-center gap-10 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-6">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-16">
+            <div className="space-y-6 lg:col-span-6">
               <Eyebrow light>Join Our Community</Eyebrow>
-              <h1 className="font-serif text-4xl font-semibold leading-tight sm:text-5xl">
+              <h1 className="font-serif text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
                 Create Your{' '}
                 <span className="text-gold-light">SHAPE Studio</span> Account
               </h1>
-              <p className="max-w-lg text-sm leading-relaxed text-white/75">
+              <p className="max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
                 Get a personalised tailoring experience, track your orders, manage measurements,
                 and curate your style preferences across Men&apos;s and Women&apos;s bespoke wear.
               </p>
 
-              <div className="space-y-3 pt-2">
+              <div className="space-y-4 pt-2">
                 {REGISTER_BENEFITS.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <div key={item.text} className="flex items-center gap-3 text-sm text-white/85">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold/30 bg-navy-800 text-gold-light">
-                        <Icon className="h-4 w-4" />
+                    <div key={item.text} className="flex items-center gap-3.5 text-base text-white/85">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-navy-800 text-gold-light">
+                        <Icon className="h-5 w-5" />
                       </div>
                       <span>{item.text}</span>
                     </div>
@@ -762,34 +764,35 @@ export function RegisterPage() {
             </div>
 
             <div className="lg:col-span-6">
-              <Card className="bg-cream-light text-navy shadow-elevated">
+              <Card padding="p-7 sm:p-10" className="bg-cream-light text-navy shadow-elevated">
                 <div className="text-center">
                   <Eyebrow>Create Account</Eyebrow>
-                  <h2 className="mt-2 font-serif text-3xl font-semibold">Sign Up</h2>
-                  <p className="mt-1 text-xs text-navy/65">
+                  <h2 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">Sign Up</h2>
+                  <p className="mt-1.5 text-sm text-navy/65">
                     Step 1 of 3 — Start your bespoke tailoring journey with us.
                   </p>
                 </div>
 
                 {errorMsg ? (
-                  <div className="mt-4 rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3.5 py-2.5 text-xs font-medium text-status-cancelled-text">
+                  <div className="mt-4 rounded-xl border border-[#E6B3B3] bg-status-cancelled px-4 py-3 text-sm font-medium text-status-cancelled-text">
                     {errorMsg}
                   </div>
                 ) : null}
 
                 {infoMsg ? (
-                  <div className="mt-4 rounded-xl border border-[#9FD0B0] bg-status-completed px-3.5 py-2.5 text-xs font-medium text-status-completed-text">
+                  <div className="mt-4 rounded-xl border border-[#9FD0B0] bg-status-completed px-4 py-3 text-sm font-medium text-status-completed-text">
                     {infoMsg}
                   </div>
                 ) : null}
 
-                <form onSubmit={handleStep1Submit} className="mt-6 space-y-4">
+                <form onSubmit={handleStep1Submit} className="mt-7 space-y-4">
                   <Input
                     label="Full Name"
                     value={account.fullName}
                     onChange={(e) => setAccount({ ...account, fullName: e.target.value })}
                     placeholder="Full Name"
                     icon={User}
+                    className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
                   />
                   <Input
                     label="Email Address"
@@ -807,6 +810,7 @@ export function RegisterPage() {
                     }}
                     placeholder="Email Address"
                     icon={Mail}
+                    className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
                   />
                   <Input
                     label="Contact Number"
@@ -815,10 +819,11 @@ export function RegisterPage() {
                     onChange={(e) => setAccount({ ...account, phone: e.target.value })}
                     placeholder="e.g., +91 98765 43210"
                     icon={Phone}
+                    className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
                   />
 
                   <label className="block">
-                    <span className="mb-1.5 block text-xs font-semibold text-navy/80">Password</span>
+                    <span className="mb-1.5 block text-sm font-semibold text-navy/80">Password</span>
                     <div className="relative flex items-center">
                       <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-bronze/80" />
                       <input
@@ -826,7 +831,7 @@ export function RegisterPage() {
                         value={account.password}
                         onChange={(e) => setAccount({ ...account, password: e.target.value })}
                         placeholder="Create Password (min 6 chars)"
-                        className="w-full rounded-xl border border-sand bg-cream-light/60 py-2.5 pl-10 pr-10 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/25"
+                        className="w-full rounded-xl border border-sand bg-cream-light/60 py-3 pl-10 pr-10 text-base text-navy placeholder:text-navy/40 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/25"
                       />
                       <button
                         type="button"
@@ -840,7 +845,7 @@ export function RegisterPage() {
                   </label>
 
                   <label className="block">
-                    <span className="mb-1.5 block text-xs font-semibold text-navy/80">
+                    <span className="mb-1.5 block text-sm font-semibold text-navy/80">
                       Confirm Password
                     </span>
                     <div className="relative flex items-center">
@@ -852,7 +857,7 @@ export function RegisterPage() {
                           setAccount({ ...account, confirmPassword: e.target.value })
                         }
                         placeholder="Confirm Password"
-                        className="w-full rounded-xl border border-sand bg-cream-light/60 py-2.5 pl-10 pr-10 text-sm text-navy placeholder:text-navy/40 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/25"
+                        className="w-full rounded-xl border border-sand bg-cream-light/60 py-3 pl-10 pr-10 text-base text-navy placeholder:text-navy/40 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/25"
                       />
                       <button
                         type="button"
@@ -865,12 +870,12 @@ export function RegisterPage() {
                     </div>
                   </label>
 
-                  <label className="flex items-start gap-2.5 text-xs text-navy/75 cursor-pointer">
+                  <label className="flex items-start gap-2.5 text-sm text-navy/75 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={account.agreed}
                       onChange={(e) => setAccount({ ...account, agreed: e.target.checked })}
-                      className="mt-0.5 h-4 w-4 rounded border-sand accent-navy"
+                      className="mt-1 h-4 w-4 rounded border-sand accent-navy"
                     />
                     <span>
                       I agree to the{' '}
@@ -883,14 +888,14 @@ export function RegisterPage() {
                   {isFirebaseMode && otpSent && otpVerifiedEmail !== account.email.trim().toLowerCase() ? (
                     <div className="space-y-3 rounded-xl border border-gold/50 bg-gold-pale/40 p-4">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
                           <ShieldCheck className="h-4 w-4 text-bronze" /> Email OTP Verification
                         </span>
                         <button
                           type="button"
                           disabled={otpCooldown > 0 || otpSending}
                           onClick={handleSendOtp}
-                          className="text-xs font-semibold text-bronze underline disabled:opacity-50"
+                          className="text-sm font-semibold text-bronze underline disabled:opacity-50"
                         >
                           {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
                         </button>
@@ -902,6 +907,7 @@ export function RegisterPage() {
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         placeholder="Enter 6-digit OTP"
+                        className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
                       />
                     </div>
                   ) : null}
@@ -909,6 +915,7 @@ export function RegisterPage() {
                   <Button
                     type="submit"
                     variant="primary"
+                    size="lg"
                     className="w-full"
                     disabled={otpSending || otpVerifying}
                   >
@@ -925,7 +932,7 @@ export function RegisterPage() {
                   </Button>
                 </form>
 
-                <p className="mt-5 text-center text-xs text-navy/70">
+                <p className="mt-6 text-center text-sm text-navy/70">
                   Already have an account?{' '}
                   <Link to="/login" className="font-semibold text-bronze underline">
                     Login Here
@@ -1396,154 +1403,187 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-navy px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex justify-center">
+    <div className="flex min-h-screen items-center bg-navy px-6 py-10 text-white sm:px-8">
+      <div className="mx-auto grid w-full max-w-7xl items-center gap-10 lg:grid-cols-12 lg:gap-16">
+        <div className="space-y-6 lg:col-span-6">
           <BrandLogo variant="dark" size="lg" badge="Admin" />
+          <Eyebrow light>Tailor Studio Operations</Eyebrow>
+          <h1 className="font-serif text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
+            Manage Your <span className="text-gold-light">SHAPE</span> Workshop
+          </h1>
+          <p className="max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
+            Review bespoke customer requests, confirm final pricing, update workshop stitching
+            stages, and manage inventory and studio schedules from one secure console.
+          </p>
+          <div className="space-y-4 pt-2">
+            {[
+              { icon: ShoppingBag, text: 'Confirm custom orders and update agreed pricing' },
+              { icon: Ruler, text: 'Inspect measurement snapshots and garment specs' },
+              { icon: Calendar, text: 'Manage fitting appointments and studio hours' },
+              { icon: ShieldCheck, text: 'Role-protected Firebase Admin & Razorpay ledger' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.text} className="flex items-center gap-3.5 text-base text-white/85">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-navy-800 text-gold-light">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span>{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        <Card className="bg-cream-light">
-          <div className="flex items-center gap-2 text-bronze">
-            <ShieldCheck className="h-4 w-4" />
-            <span className="text-xs font-semibold uppercase tracking-widest">
-              Private Tailor Access
-            </span>
-          </div>
-          <h1 className="mt-2 font-serif text-2xl font-semibold text-navy">
-            {resetView ? 'Admin Password Recovery' : 'Admin Portal Login'}
-          </h1>
-          <p className="mt-1 text-xs text-navy/60">
-            Admin accounts are provisioned privately in Firebase.
-          </p>
-
-          {!resetView ? (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {loginError ? (
-                <p className="rounded-xl border border-[#E6B3B3] bg-status-cancelled px-3 py-2 text-xs font-medium text-status-cancelled-text">
-                  {loginError}
-                </p>
-              ) : null}
-              <Input
-                label="Admin Email"
-                type="email"
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="admin@yourdomain.com"
-                icon={Mail}
-              />
-              <Input
-                label="Password"
-                type="password"
-                value={adminPass}
-                onChange={(e) => setAdminPass(e.target.value)}
-                placeholder="••••••••"
-                icon={Lock}
-              />
-              <div className="flex items-center justify-between text-xs">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-navy/80">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 rounded border-sand accent-navy"
-                  />
-                  <span>Remember me</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetEmail(adminEmail);
-                    setResetError('');
-                    setResetView('forgot');
-                  }}
-                  className="font-semibold text-bronze hover:underline"
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
-                {submitting ? 'Verifying Admin Role...' : 'Enter Tailor Admin Portal'}
-              </Button>
-            </form>
-          ) : null}
-
-          {resetView === 'forgot' ? (
-            <form onSubmit={handleAdminResetContinue} className="mt-5 space-y-4">
-              {resetError ? (
-                <p className="rounded-xl bg-status-cancelled px-3 py-2 text-xs text-status-cancelled-text">
-                  {resetError}
-                </p>
-              ) : null}
-              <Input
-                label="Admin Email"
-                type="email"
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="admin@yourdomain.com"
-                icon={Mail}
-              />
-              <div className="flex justify-between gap-2">
-                <Button variant="outline" size="sm" onClick={() => setResetView(null)}>
-                  Back to Login
-                </Button>
-                <Button type="submit" variant="primary" size="sm">
-                  Send Reset Link
-                </Button>
-              </div>
-            </form>
-          ) : null}
-
-          {resetView === 'reset' ? (
-            <form onSubmit={handleAdminResetSave} className="mt-5 space-y-4">
-              {resetError ? (
-                <p className="rounded-xl bg-status-cancelled px-3 py-2 text-xs text-status-cancelled-text">
-                  {resetError}
-                </p>
-              ) : null}
-              <Input
-                label="New Password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                icon={Lock}
-              />
-              <Input
-                label="Confirm Password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                icon={Lock}
-              />
-              <div className="flex justify-between gap-2">
-                <Button variant="outline" size="sm" onClick={() => setResetView('forgot')}>
-                  Back
-                </Button>
-                <Button type="submit" variant="primary" size="sm">
-                  Reset Password
-                </Button>
-              </div>
-            </form>
-          ) : null}
-
-          {resetView === 'done' ? (
-            <div className="mt-5 space-y-4 text-xs">
-              <p className="rounded-xl border border-[#9FD0B0] bg-status-completed p-3 font-medium text-status-completed-text">
-                {isFirebaseMode
-                  ? `Password reset link sent to ${resetEmail}. Check your inbox, then sign in with your new credentials.`
-                  : 'Admin password updated. Sign in with your new credentials.'}
-              </p>
-              <Button variant="primary" size="sm" className="w-full" onClick={() => setResetView(null)}>
-                Return to Admin Login
-              </Button>
+        <div className="lg:col-span-6">
+          <Card padding="p-7 sm:p-10" className="bg-cream-light text-navy shadow-elevated">
+            <div className="flex items-center gap-2 text-bronze">
+              <ShieldCheck className="h-4 w-4" />
+              <span className="text-xs font-semibold uppercase tracking-widest">
+                Private Tailor Access
+              </span>
             </div>
-          ) : null}
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
+              {resetView ? 'Admin Password Recovery' : 'Admin Portal Login'}
+            </h2>
+            <p className="mt-1.5 text-sm text-navy/65">
+              Admin accounts are provisioned privately in Firebase.
+            </p>
 
-          <div className="mt-5 border-t border-sand/70 pt-4 text-center text-xs">
-            <Link to="/" className="font-medium text-bronze hover:underline">
-              ← Return to Public Storefront
-            </Link>
-          </div>
-        </Card>
+            {!resetView ? (
+              <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+                {loginError ? (
+                  <p className="rounded-xl border border-[#E6B3B3] bg-status-cancelled px-4 py-3 text-sm font-medium text-status-cancelled-text">
+                    {loginError}
+                  </p>
+                ) : null}
+                <Input
+                  label="Admin Email"
+                  type="email"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  placeholder="admin@yourdomain.com"
+                  icon={Mail}
+                  className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
+                />
+                <Input
+                  label="Password"
+                  type="password"
+                  value={adminPass}
+                  onChange={(e) => setAdminPass(e.target.value)}
+                  placeholder="••••••••"
+                  icon={Lock}
+                  className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
+                />
+                <div className="flex items-center justify-between text-sm">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-navy/80">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="h-4 w-4 rounded border-sand accent-navy"
+                    />
+                    <span>Remember me</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetEmail(adminEmail);
+                      setResetError('');
+                      setResetView('forgot');
+                    }}
+                    className="font-semibold text-bronze hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting}>
+                  {submitting ? 'Verifying Admin Role...' : 'Enter Tailor Admin Portal'}
+                </Button>
+              </form>
+            ) : null}
+
+            {resetView === 'forgot' ? (
+              <form onSubmit={handleAdminResetContinue} className="mt-6 space-y-5">
+                {resetError ? (
+                  <p className="rounded-xl bg-status-cancelled px-4 py-3 text-sm text-status-cancelled-text">
+                    {resetError}
+                  </p>
+                ) : null}
+                <Input
+                  label="Admin Email"
+                  type="email"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                  placeholder="admin@yourdomain.com"
+                  icon={Mail}
+                  className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
+                />
+                <div className="flex justify-between gap-2">
+                  <Button variant="outline" size="md" onClick={() => setResetView(null)}>
+                    Back to Login
+                  </Button>
+                  <Button type="submit" variant="primary" size="md">
+                    Send Reset Link
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {resetView === 'reset' ? (
+              <form onSubmit={handleAdminResetSave} className="mt-6 space-y-5">
+                {resetError ? (
+                  <p className="rounded-xl bg-status-cancelled px-4 py-3 text-sm text-status-cancelled-text">
+                    {resetError}
+                  </p>
+                ) : null}
+                <Input
+                  label="New Password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  icon={Lock}
+                  className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
+                />
+                <Input
+                  label="Confirm Password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  icon={Lock}
+                  className="[&_input]:py-3 [&_input]:text-base [&_span]:text-sm"
+                />
+                <div className="flex justify-between gap-2">
+                  <Button variant="outline" size="md" onClick={() => setResetView('forgot')}>
+                    Back
+                  </Button>
+                  <Button type="submit" variant="primary" size="md">
+                    Reset Password
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {resetView === 'done' ? (
+              <div className="mt-6 space-y-4 text-sm">
+                <p className="rounded-xl border border-[#9FD0B0] bg-status-completed p-4 font-medium text-status-completed-text">
+                  {isFirebaseMode
+                    ? `Password reset link sent to ${resetEmail}. Check your inbox, then sign in with your new credentials.`
+                    : 'Admin password updated. Sign in with your new credentials.'}
+                </p>
+                <Button variant="primary" size="lg" className="w-full" onClick={() => setResetView(null)}>
+                  Return to Admin Login
+                </Button>
+              </div>
+            ) : null}
+
+            <div className="mt-6 border-t border-sand/70 pt-5 text-center text-sm">
+              <Link to="/" className="font-medium text-bronze hover:underline">
+                ← Return to Public Storefront
+              </Link>
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );
