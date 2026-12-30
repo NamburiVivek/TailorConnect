@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Clock, Scissors, Search, Sparkles, X } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { fetchPublicCategories, getCollections } from '../../services/catalogService';
@@ -9,6 +9,10 @@ export function CollectionsPage() {
   const { isAuthenticated, role, isFirebaseMode } = useAuth();
   const [collections, setCollections] = useState(() => (isFirebaseMode ? [] : getCollections()));
   const navigate = useNavigate();
+  const location = useLocation();
+  const inPortal = location.pathname.startsWith('/account');
+  const galleryPath = inPortal ? '/account/design-gallery' : '/design-gallery';
+  const fabricsPath = inPortal ? '/account/fabrics' : '/fabrics';
 
   useEffect(() => {
     if (!isFirebaseMode) return;
@@ -45,39 +49,65 @@ export function CollectionsPage() {
     isAuthenticated && role === 'customer' ? '/account/appointments/book' : '/register';
 
   return (
-    <div>
+    <div className={inPortal ? 'space-y-6' : ''}>
       {/* Header Banner */}
-      <section className="bg-navy py-12 text-white sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Eyebrow light>Bespoke Wardrobe</Eyebrow>
-          <div className="mt-2 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-            <div>
-              <h1 className="font-serif text-4xl font-semibold sm:text-5xl">
-                Garment Collections
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm text-white/75">
-                Made-to-measure garments tailored across Men&apos;s, Women&apos;s, and Unisex
-                silhouettes—each paired with curated fabrics and personal customisations.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2.5">
-              <Link to="/design-gallery">
-                <Button variant="darkOutline" size="sm">
-                  Browse Design Gallery
-                </Button>
-              </Link>
-              <Link to="/fabrics">
-                <Button variant="gold" size="sm">
-                  Explore Fabrics
-                </Button>
-              </Link>
-            </div>
+      {inPortal ? (
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <Eyebrow>Customer Portal</Eyebrow>
+            <h1 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
+              Garment Collections
+            </h1>
+            <p className="mt-1 text-sm text-navy/70">
+              Made-to-measure garments tailored across Men&apos;s, Women&apos;s, and Unisex silhouettes.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to={galleryPath}>
+              <Button variant="outline" size="sm">
+                Browse Design Gallery
+              </Button>
+            </Link>
+            <Link to={fabricsPath}>
+              <Button variant="gold" size="sm">
+                Explore Fabrics
+              </Button>
+            </Link>
           </div>
         </div>
-      </section>
+      ) : (
+        <section className="bg-navy py-12 text-white sm:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <Eyebrow light>Bespoke Wardrobe</Eyebrow>
+            <div className="mt-2 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+              <div>
+                <h1 className="font-serif text-4xl font-semibold sm:text-5xl">
+                  Garment Collections
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm text-white/75">
+                  Made-to-measure garments tailored across Men&apos;s, Women&apos;s, and Unisex
+                  silhouettes—each paired with curated fabrics and personal customisations.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <Link to={galleryPath}>
+                  <Button variant="darkOutline" size="sm">
+                    Browse Design Gallery
+                  </Button>
+                </Link>
+                <Link to={fabricsPath}>
+                  <Button variant="gold" size="sm">
+                    Explore Fabrics
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Filter Toolbar */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className={inPortal ? 'space-y-6' : 'mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8'}>
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-sand bg-white p-4 shadow-sm lg:flex-row lg:items-center">
           <div className="flex flex-wrap gap-1.5">
             {['All', 'Men', 'Women', 'Unisex'].map((tab) => (
@@ -280,7 +310,7 @@ export function CollectionsPage() {
                     size="sm"
                     onClick={() => {
                       setSelectedCollection(null);
-                      navigate('/design-gallery');
+                      navigate(galleryPath);
                     }}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-bronze" /> View Looks

@@ -30,8 +30,8 @@ const QUICK_ACTIONS = [
   { label: 'Book Appointment', to: '/account/appointments/book', icon: Calendar },
   { label: 'Add / Update Measurements', to: '/account/measurements', icon: Ruler },
   { label: 'Create Custom Order', to: '/account/orders/new', icon: Shirt },
-  { label: 'Explore Fabrics', to: '/fabrics', icon: Sparkles },
-  { label: 'Browse Design Gallery', to: '/design-gallery', icon: ImageIcon },
+  { label: 'Explore Fabrics', to: '/account/fabrics', icon: Sparkles },
+  { label: 'Browse Design Gallery', to: '/account/design-gallery', icon: ImageIcon },
 ];
 
 export function CustomerDashboardPage() {

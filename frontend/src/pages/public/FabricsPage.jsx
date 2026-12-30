@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Search, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { fetchPublicFabrics, getFabrics } from '../../services/catalogService';
@@ -9,6 +9,8 @@ export function FabricsPage() {
   const { isFirebaseMode } = useAuth();
   const [fabrics, setFabrics] = useState(() => (isFirebaseMode ? [] : getFabrics()));
   const navigate = useNavigate();
+  const location = useLocation();
+  const inPortal = location.pathname.startsWith('/account');
 
   useEffect(() => {
     if (!isFirebaseMode) return;
@@ -40,22 +42,34 @@ export function FabricsPage() {
   }, [fabrics, material, availability, query]);
 
   return (
-    <div>
+    <div className={inPortal ? 'space-y-6' : ''}>
       {/* Header */}
-      <section className="bg-navy py-12 text-white sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Eyebrow light>Curated Cloth Library</Eyebrow>
-          <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">
+      {inPortal ? (
+        <div>
+          <Eyebrow>Customer Portal</Eyebrow>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
             Fabric Collection
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/75">
-            Explore breathable Egyptian cottons, European linens, Italian Merino wools, handloom
-            silks, and evening velvets—each paired with compatible garment styles.
+          <p className="mt-1 text-sm text-navy/70">
+            Explore breathable Egyptian cottons, European linens, Italian Merino wools, handloom silks, and evening velvets.
           </p>
         </div>
-      </section>
+      ) : (
+        <section className="bg-navy py-12 text-white sm:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <Eyebrow light>Curated Cloth Library</Eyebrow>
+            <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">
+              Fabric Collection
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-white/75">
+              Explore breathable Egyptian cottons, European linens, Italian Merino wools, handloom
+              silks, and evening velvets—each paired with compatible garment styles.
+            </p>
+          </div>
+        </section>
+      )}
 
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className={inPortal ? 'space-y-6' : 'mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8'}>
         {/* Toolbar */}
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-sand bg-white p-4 shadow-sm lg:flex-row lg:items-center">
           <div className="flex flex-wrap gap-1.5">
@@ -223,7 +237,7 @@ export function FabricsPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate('/collections')}
+                    onClick={() => navigate(inPortal ? '/account/collections' : '/collections')}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-bronze" /> Pair Garment{' '}
                     <ArrowRight className="h-3.5 w-3.5" />

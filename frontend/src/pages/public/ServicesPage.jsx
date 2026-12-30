@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Calendar, Check, Clock, MapPin, Phone, Scissors } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { BRAND } from '../../constants/tailoring';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +10,8 @@ export function ServicesPage() {
   const services = useMemo(() => getServices(), []);
   const { isAuthenticated, role } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const inPortal = location.pathname.startsWith('/account');
   const [selectedServiceId, setSelectedServiceId] = useState(services[0].id);
 
   const selectedService =
@@ -19,22 +21,34 @@ export function ServicesPage() {
     isAuthenticated && role === 'customer' ? '/account/appointments/book' : '/register';
 
   return (
-    <div>
+    <div className={inPortal ? 'space-y-6' : ''}>
       {/* Header */}
-      <section className="bg-navy py-12 text-white sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Eyebrow light>Studio Craftsmanship</Eyebrow>
-          <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">
+      {inPortal ? (
+        <div>
+          <Eyebrow>Customer Portal</Eyebrow>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
             Tailoring Services
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/75">
-            From bespoke custom garments and wedding trousseaus to precision alterations and
-            in-studio fitting sessions.
+          <p className="mt-1 text-sm text-navy/70">
+            From bespoke custom garments and wedding trousseaus to precision alterations and in-studio fitting sessions.
           </p>
         </div>
-      </section>
+      ) : (
+        <section className="bg-navy py-12 text-white sm:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <Eyebrow light>Studio Craftsmanship</Eyebrow>
+            <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">
+              Tailoring Services
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-white/75">
+              From bespoke custom garments and wedding trousseaus to precision alterations and
+              in-studio fitting sessions.
+            </p>
+          </div>
+        </section>
+      )}
 
-      <section className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+      <section className={inPortal ? 'space-y-8' : 'mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8'}>
         {/* Service Cards */}
         <div className="grid gap-6 md:grid-cols-2">
           {services.map((service) => {

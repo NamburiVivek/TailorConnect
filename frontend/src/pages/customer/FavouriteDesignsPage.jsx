@@ -80,7 +80,7 @@ export function CustomerFavouritesPage() {
             Revisit your saved suits, shirts, sherwanis, kurtis, lehengas, and gowns.
           </p>
         </div>
-        <Link to="/design-gallery">
+        <Link to="/account/design-gallery">
           <Button variant="outline" size="sm">
             Browse Gallery <ArrowRight className="h-3.5 w-3.5" />
           </Button>
@@ -99,7 +99,7 @@ export function CustomerFavouritesPage() {
             Your favourite designs will appear here. Explore our gallery and save the styles you
             love.
           </p>
-          <Link to="/design-gallery" className="mt-5 inline-block">
+          <Link to="/account/design-gallery" className="mt-5 inline-block">
             <Button variant="primary" size="sm">
               Browse Design Gallery
             </Button>

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchAdminCustomersApi,
@@ -51,6 +52,8 @@ const ADMIN_SIDEBAR = [
 
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const { user, logout, isFirebaseMode } = useAuth();
@@ -96,9 +99,15 @@ export function AdminLayout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/admin/login');
+  const handleConfirmLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      setLogoutModalOpen(false);
+      navigate('/admin/login');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const SidebarList = ({ onNavigate }) => (
@@ -215,7 +224,7 @@ export function AdminLayout() {
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setLogoutModalOpen(true)}
               title="Logout"
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-medium text-white/85 transition hover:border-gold/50 hover:text-gold-light"
             >
@@ -292,6 +301,14 @@ export function AdminLayout() {
           );
         })}
       </nav>
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        loading={loggingOut}
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={handleConfirmLogout}
+        portalLabel="the SHAPE Tailor Admin Portal"
+      />
     </div>
   );
 }

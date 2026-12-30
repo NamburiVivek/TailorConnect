@@ -16,16 +16,17 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
 import { useAuth } from '../context/AuthContext';
 import { fetchPublicProducts, getDesignGallery } from '../services/catalogService';
 import { fetchCustomerOrders, getCustomerOrders } from '../services/customerService';
 
 const TOP_LINKS = [
-  { label: 'Home', to: '/' },
-  { label: 'Collections', to: '/collections' },
-  { label: 'Design Gallery', to: '/design-gallery' },
-  { label: 'Fabrics', to: '/fabrics' },
-  { label: 'Services', to: '/services' },
+  { label: 'Home', to: '/account', end: true },
+  { label: 'Collections', to: '/account/collections' },
+  { label: 'Design Gallery', to: '/account/design-gallery' },
+  { label: 'Fabrics', to: '/account/fabrics' },
+  { label: 'Services', to: '/account/services' },
 ];
 
 const CUSTOMER_SIDEBAR = [
@@ -41,6 +42,8 @@ const CUSTOMER_SIDEBAR = [
 export function CustomerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [query, setQuery] = useState('');
   const { user, logout, isFirebaseMode } = useAuth();
   const navigate = useNavigate();
@@ -63,13 +66,19 @@ export function CustomerLayout() {
       .map((o) => ({ id: o.id, title: `#${o.id} — ${o.garmentName}`, type: 'My Order', to: `/account/orders/${o.id}` }));
     const designs = sourceDesigns
       .filter((d) => d.title.toLowerCase().includes(q))
-      .map((d) => ({ id: d.id, title: d.title, type: 'Design', to: '/design-gallery' }));
+      .map((d) => ({ id: d.id, title: d.title, type: 'Design', to: '/account/design-gallery' }));
     return [...orders, ...designs].slice(0, 6);
   }, [query, isFirebaseMode, liveOrders, liveDesigns]);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+  const handleConfirmLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      setLogoutModalOpen(false);
+      navigate('/login');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const SidebarNav = ({ onNavigate }) => (
@@ -104,7 +113,10 @@ export function CustomerLayout() {
       <div className="border-t border-white/10 px-3 pt-4">
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => {
+            onNavigate?.();
+            setLogoutModalOpen(true);
+          }}
           className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/75 transition hover:bg-white/5 hover:text-status-pending"
         >
           <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -128,20 +140,27 @@ export function CustomerLayout() {
             >
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-            <Link to="/">
+            <Link to="/account">
               <BrandLogo variant="dark" size="sm" />
             </Link>
           </div>
 
           <nav className="hidden items-center gap-6 md:flex">
             {TOP_LINKS.map((link) => (
-              <Link
+              <NavLink
                 key={link.to}
                 to={link.to}
-                className="text-sm font-medium text-white/75 transition hover:text-gold-light"
+                end={link.end}
+                className={({ isActive }) =>
+                  `relative py-1 text-sm font-medium transition ${
+                    isActive
+                      ? 'text-gold-light after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:bg-gold-light'
+                      : 'text-white/75 hover:text-gold-light'
+                  }`
+                }
               >
                 {link.label}
-              </Link>
+              </NavLink>
             ))}
           </nav>
 
@@ -297,6 +316,14 @@ export function CustomerLayout() {
           </div>
         </div>
       ) : null}
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        loading={loggingOut}
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={handleConfirmLogout}
+        portalLabel="the SHAPE Customer Portal"
+      />
     </div>
   );
 }

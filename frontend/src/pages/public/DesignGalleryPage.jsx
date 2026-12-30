@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Clock, Eye, Heart, Search, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, Eyebrow } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -14,6 +14,8 @@ export function DesignGalleryPage() {
   const { isAuthenticated, role, user, isFirebaseMode, updateCustomerProfile } = useAuth();
   const [designs, setDesigns] = useState(() => (isFirebaseMode ? [] : getDesignGallery()));
   const navigate = useNavigate();
+  const location = useLocation();
+  const inPortal = location.pathname.startsWith('/account');
 
   useEffect(() => {
     if (!isFirebaseMode) return;
@@ -71,28 +73,46 @@ export function DesignGalleryPage() {
   };
 
   return (
-    <div>
+    <div className={inPortal ? 'space-y-6' : ''}>
       {/* Header */}
-      <section className="bg-navy py-12 text-white sm:py-14">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-4 sm:px-6 lg:flex-row lg:items-end lg:px-8">
+      {inPortal ? (
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <Eyebrow light>Find Your Inspiration</Eyebrow>
-            <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">
+            <Eyebrow>Customer Portal</Eyebrow>
+            <h1 className="mt-2 font-serif text-3xl font-semibold text-navy sm:text-4xl">
               The Design Gallery
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-white/75">
-              Save your favourite bespoke looks, inspect tailoring specs, and pair any design with
-              your measurements.
+            <p className="mt-1 text-sm text-navy/70">
+              Save your favourite bespoke looks, inspect tailoring specs, and pair any design with your measurements.
             </p>
           </div>
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-gold/40 bg-navy-800 px-4 py-2 text-xs font-semibold text-gold-light">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-gold/40 bg-navy px-4 py-2 text-xs font-semibold text-gold-light">
             <Heart className="h-4 w-4 fill-current" />
             <span>{favourites.length} Saved Favourites</span>
           </div>
         </div>
-      </section>
+      ) : (
+        <section className="bg-navy py-12 text-white sm:py-14">
+          <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-4 sm:px-6 lg:flex-row lg:items-end lg:px-8">
+            <div>
+              <Eyebrow light>Find Your Inspiration</Eyebrow>
+              <h1 className="mt-2 font-serif text-4xl font-semibold sm:text-5xl">
+                The Design Gallery
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm text-white/75">
+                Save your favourite bespoke looks, inspect tailoring specs, and pair any design with
+                your measurements.
+              </p>
+            </div>
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-gold/40 bg-navy-800 px-4 py-2 text-xs font-semibold text-gold-light">
+              <Heart className="h-4 w-4 fill-current" />
+              <span>{favourites.length} Saved Favourites</span>
+            </div>
+          </div>
+        </section>
+      )}
 
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className={inPortal ? 'space-y-6' : 'mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8'}>
         {/* Filters */}
         <div className="space-y-4 rounded-2xl border border-sand bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

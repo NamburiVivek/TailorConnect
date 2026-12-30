@@ -197,6 +197,10 @@ export function AppRoutes() {
         <Route element={<ProtectedRoute allowedRole="customer" />}>
           <Route path="/account" element={<CustomerLayout />}>
             <Route index element={<CustomerDashboardPage />} />
+            <Route path="collections" element={<CollectionsPage />} />
+            <Route path="design-gallery" element={<DesignGalleryPage />} />
+            <Route path="fabrics" element={<FabricsPage />} />
+            <Route path="services" element={<ServicesPage />} />
             <Route path="measurements" element={<CustomerMeasurementsPage />} />
             <Route path="orders" element={<CustomerOrdersPage />} />
             <Route path="orders/new" element={<CreateCustomOrderPage />} />

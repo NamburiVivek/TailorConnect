@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Calendar, ChevronDown, Menu, Search, ShieldCheck, User, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
 import { Button } from '../components/ui';
 import { BRAND } from '../constants/tailoring';
 import { useAuth } from '../context/AuthContext';
@@ -28,11 +29,22 @@ export function PublicLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const { isAuthenticated, role, user, isFirebaseMode, loginAsCustomer, loginAsAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isCustomer = isAuthenticated && role === 'customer';
+  const navItems = useMemo(
+    () =>
+      PUBLIC_NAV.map((item) => {
+        if (!isCustomer || !item.to || item.to === '/') return item;
+        return { ...item, to: `/account${item.to}` };
+      }),
+    [isCustomer]
+  );
   const [liveCols, setLiveCols] = useState([]);
   const [liveDesigns, setLiveDesigns] = useState([]);
   const [liveFabrics, setLiveFabrics] = useState([]);
@@ -52,15 +64,30 @@ export function PublicLayout() {
     const sourceFabrics = isFirebaseMode ? liveFabrics : getFabrics();
     const cols = sourceCols
       .filter((c) => c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q))
-      .map((c) => ({ id: c.id, title: c.name, type: 'Collection', to: '/collections' }));
+      .map((c) => ({
+        id: c.id,
+        title: c.name,
+        type: 'Collection',
+        to: isCustomer ? '/account/collections' : '/collections',
+      }));
     const designs = sourceDesigns
       .filter((d) => d.title.toLowerCase().includes(q) || (d.fabric || '').toLowerCase().includes(q))
-      .map((d) => ({ id: d.id, title: d.title, type: 'Design', to: '/design-gallery' }));
+      .map((d) => ({
+        id: d.id,
+        title: d.title,
+        type: 'Design',
+        to: isCustomer ? '/account/design-gallery' : '/design-gallery',
+      }));
     const fabrics = sourceFabrics
       .filter((f) => f.name.toLowerCase().includes(q) || (f.material || '').toLowerCase().includes(q))
-      .map((f) => ({ id: f.id, title: f.name, type: 'Fabric', to: '/fabrics' }));
+      .map((f) => ({
+        id: f.id,
+        title: f.name,
+        type: 'Fabric',
+        to: isCustomer ? '/account/fabrics' : '/fabrics',
+      }));
     return [...designs, ...cols, ...fabrics].slice(0, 7);
-  }, [searchQuery, isFirebaseMode, liveCols, liveDesigns, liveFabrics]);
+  }, [searchQuery, isFirebaseMode, liveCols, liveDesigns, liveFabrics, isCustomer]);
 
   const handleHashLink = (hash) => {
     setMobileOpen(false);
@@ -95,7 +122,7 @@ export function PublicLayout() {
           </Link>
 
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
-            {PUBLIC_NAV.map((item) =>
+            {navItems.map((item) =>
               item.hash ? (
                 <button
                   key={item.label}
@@ -241,9 +268,9 @@ export function PublicLayout() {
                     {isAuthenticated ? (
                       <button
                         type="button"
-                        onClick={async () => {
+                        onClick={() => {
                           setPortalMenuOpen(false);
-                          await logout();
+                          setLogoutModalOpen(true);
                         }}
                         className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-status-pending hover:bg-white/10"
                       >
@@ -280,7 +307,7 @@ export function PublicLayout() {
         {mobileOpen ? (
           <div className="border-t border-white/10 bg-navy-800 px-4 py-4 lg:hidden">
             <div className="flex flex-col gap-1.5">
-              {PUBLIC_NAV.map((item) =>
+              {navItems.map((item) =>
                 item.hash ? (
                   <button
                     key={item.label}
@@ -465,6 +492,21 @@ export function PublicLayout() {
           </div>
         </div>
       ) : null}
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        loading={loggingOut}
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={async () => {
+          setLoggingOut(true);
+          try {
+            await logout();
+            setLogoutModalOpen(false);
+          } finally {
+            setLoggingOut(false);
+          }
+        }}
+      />
     </div>
   );
 }
