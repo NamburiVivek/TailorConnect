@@ -99,22 +99,17 @@ export function CustomerLayout() {
             </NavLink>
           );
         })}
+      </div>
 
+      <div className="border-t border-white/10 px-3 pt-4">
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-2 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/70 transition hover:bg-white/5 hover:text-status-pending"
+          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/75 transition hover:bg-white/5 hover:text-status-pending"
         >
           <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>Logout</span>
         </button>
-      </div>
-
-      <div className="mx-3 mt-6 rounded-xl border border-gold/20 bg-navy-800/80 p-3.5 text-xs text-white/70">
-        <p className="font-semibold text-gold-light">Bespoke Care</p>
-        <p className="mt-1 leading-relaxed text-white/60">
-          Need a fitting adjustment? Book an appointment with our master tailors.
-        </p>
       </div>
     </div>
   );
@@ -180,7 +175,7 @@ export function CustomerLayout() {
 
       <div className="flex flex-1">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-gold/10 bg-navy lg:block">
+        <aside className="hidden w-64 shrink-0 border-r border-gold/10 bg-navy lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:overflow-y-auto">
           <SidebarNav />
         </aside>
 
@@ -191,7 +186,7 @@ export function CustomerLayout() {
               className="fixed inset-0 bg-navy/60 backdrop-blur-sm"
               onClick={() => setSidebarOpen(false)}
             />
-            <aside className="relative z-10 w-64 overflow-y-auto bg-navy shadow-elevated">
+            <aside className="relative z-10 flex h-full w-64 flex-col overflow-y-auto bg-navy shadow-elevated">
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
                 <BrandLogo variant="dark" size="sm" />
                 <button
@@ -202,7 +197,9 @@ export function CustomerLayout() {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              <div className="flex-1">
+                <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              </div>
             </aside>
           </div>
         ) : null}
