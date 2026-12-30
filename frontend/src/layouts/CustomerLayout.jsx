@@ -42,6 +42,7 @@ const CUSTOMER_SIDEBAR = [
 export function CustomerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [query, setQuery] = useState('');
@@ -51,10 +52,22 @@ export function CustomerLayout() {
   const [liveDesigns, setLiveDesigns] = useState([]);
 
   useEffect(() => {
-    if (!isFirebaseMode || !searchOpen) return;
+    if (!isFirebaseMode || (!searchOpen && !searchFocused)) return;
     fetchCustomerOrders().then(setLiveOrders).catch(() => {});
     fetchPublicProducts().then(setLiveDesigns).catch(() => {});
-  }, [isFirebaseMode, searchOpen]);
+  }, [isFirebaseMode, searchOpen, searchFocused]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        const input = document.getElementById('customer-global-search');
+        input?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const searchHits = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -145,14 +158,14 @@ export function CustomerLayout() {
             </Link>
           </div>
 
-          <nav className="hidden items-center gap-6 md:flex">
+          <nav className="hidden shrink-0 items-center gap-5 lg:flex">
             {TOP_LINKS.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 end={link.end}
                 className={({ isActive }) =>
-                  `relative py-1 text-sm font-medium transition ${
+                  `relative whitespace-nowrap py-1 text-sm font-medium transition ${
                     isActive
                       ? 'text-gold-light after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:bg-gold-light'
                       : 'text-white/75 hover:text-gold-light'
@@ -164,12 +177,57 @@ export function CustomerLayout() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          {/* Horizontal Search Bar (Desktop / Tablet) */}
+          <div className="relative mx-4 hidden max-w-xl flex-1 md:block">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-light/70" />
+            <input
+              id="customer-global-search"
+              type="search"
+              value={query}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search your orders or designs..."
+              className={`w-full rounded-xl border bg-navy-800/90 py-2 pl-10 pr-16 text-xs text-white placeholder:text-white/45 focus:outline-none ${
+                searchFocused ? 'border-gold-light' : 'border-white/15'
+              }`}
+            />
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-white/60">
+              Ctrl+K
+            </kbd>
+
+            {query.trim() && searchFocused ? (
+              <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-2xl border border-gold/25 bg-navy-800 p-2 text-xs shadow-elevated">
+                {searchHits.length === 0 ? (
+                  <p className="px-3 py-2 text-white/60">No matching orders or designs.</p>
+                ) : (
+                  searchHits.map((hit) => (
+                    <button
+                      key={`${hit.type}-${hit.id}`}
+                      type="button"
+                      onMouseDown={() => {
+                        setQuery('');
+                        navigate(hit.to);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-white/10"
+                    >
+                      <span className="font-medium text-white">{hit.title}</span>
+                      <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-light">
+                        {hit.type}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search orders and designs"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-gold-light md:hidden"
             >
               <Search className="h-4 w-4" />
             </button>
@@ -264,7 +322,7 @@ export function CustomerLayout() {
 
       {searchOpen ? (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-navy/75 p-4 pt-20 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-gold/30 bg-cream-light p-5 shadow-elevated">
+          <div className="w-full max-w-2xl rounded-2xl border border-gold/30 bg-cream-light p-5 shadow-elevated">
             <div className="flex items-center gap-3 border-b border-sand pb-3">
               <Search className="h-4 w-4 text-bronze" />
               <input

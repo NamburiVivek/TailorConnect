@@ -158,7 +158,7 @@ export function AdminLayout() {
           </div>
 
           {/* Global Search (Ctrl+K) */}
-          <div className="relative hidden max-w-md flex-1 md:block">
+          <div className="relative mx-4 hidden max-w-3xl flex-1 md:block">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-light/70" />
             <input
               id="admin-global-search"
