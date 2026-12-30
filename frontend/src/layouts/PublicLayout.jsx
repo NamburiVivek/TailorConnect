@@ -392,7 +392,7 @@ export function PublicLayout() {
         </div>
 
         <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/50 sm:px-6 lg:px-8">
-          © {new Date().getFullYear()} {BRAND.name} ({BRAND.tagline}). All rights reserved.
+          © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
         </div>
       </footer>
 
